@@ -1,0 +1,16 @@
+# Group 02 Frontend
+
+React analyst dashboard for the Group 02 alert-triage system. It signs in through the backend, lists and submits alerts, displays the returned route and explanation, and records analyst verdicts.
+
+## Run locally
+
+Requirements: Node.js 18+ and npm. Start the backend in its separate repository first.
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Set `VITE_API_BASE_URL` to the backend URL when it is not `http://localhost:8000`; `.env.example` shows the local default.
+
+Use the backend's analyst demo account for alert review. Administrator screens and data-science jobs are exposed by the backend API; this small analyst UI does not implement those screens.
