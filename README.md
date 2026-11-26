@@ -1,6 +1,6 @@
 # Group 02 Frontend
 
-React analyst dashboard for the Group 02 alert-triage system. It signs in through the backend, lists and submits alerts, displays the returned route and explanation, and records analyst verdicts.
+React analyst dashboard for the Group 02 alert-triage system. It signs in through the backend, lists and submits alerts, displays the returned route and explanation, records analyst verdicts, and generates/downloads HTML alert summaries.
 
 ## Run locally
 
