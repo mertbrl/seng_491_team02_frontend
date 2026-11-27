@@ -4,7 +4,9 @@ const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("soc-token") || "");
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem("soc-user")) || null; } catch { return null; }
+  });
   const [health, setHealth] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const [reports, setReports] = useState([]);
@@ -54,7 +56,9 @@ export default function App() {
       setError(err.message);
       if (err.message.toLowerCase().includes("token") || err.message.toLowerCase().includes("session")) {
         sessionStorage.removeItem("soc-token");
+        sessionStorage.removeItem("soc-user");
         setToken("");
+        setUser(null);
       }
     });
   }, [token]);
@@ -70,6 +74,7 @@ export default function App() {
       });
       const result = await readResponse(response);
       sessionStorage.setItem("soc-token", result.access_token);
+      sessionStorage.setItem("soc-user", JSON.stringify(result.user));
       setUser(result.user);
       setToken(result.access_token);
     } catch (err) {
@@ -80,6 +85,7 @@ export default function App() {
   const handleLogout = async () => {
     try { await apiFetch("/auth/logout", { method: "POST" }); } catch { /* Session may already have expired. */ }
     sessionStorage.removeItem("soc-token");
+    sessionStorage.removeItem("soc-user");
     setToken("");
     setUser(null);
     setAlerts([]);
