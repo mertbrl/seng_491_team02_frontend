@@ -4,6 +4,12 @@ Repository: `seng_491_team02_frontend`
 
 React analyst dashboard for the Group 02 alert-triage system. It signs in through the backend, lists and submits alerts, displays the returned route and explanation, records analyst verdicts, and generates/downloads HTML alert summaries.
 
+## Project Links & Demo
+
+- **Backend Repository:** https://github.com/mertbrl/seng_491_team02_backend
+- **Interactive UI Prototype (Figma):** https://www.figma.com/make/dDHQtbVhxulbQG1WyqME6u/SOC-Triage-Platform?t=k7cxeK53A33KXWSz-20&fullscreen=1
+- **Demo Video (Google Drive):** https://drive.google.com/file/d/1GYSi0QWhhhisfX8Oacy4YYIKE8rinF-o/view?usp=sharing
+
 ## Run locally
 
 Requirements: Node.js 18+ and npm. Start the backend in its separate repository first.
