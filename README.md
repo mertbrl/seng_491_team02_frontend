@@ -1,5 +1,7 @@
 # Group 02 Frontend
 
+Repository: `seng_491_team02_frontend`
+
 React analyst dashboard for the Group 02 alert-triage system. It signs in through the backend, lists and submits alerts, displays the returned route and explanation, records analyst verdicts, and generates/downloads HTML alert summaries.
 
 ## Run locally
