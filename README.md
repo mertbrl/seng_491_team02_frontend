@@ -22,3 +22,11 @@ npm run dev
 Open `http://localhost:5173`. Set `VITE_API_BASE_URL` to the backend URL when it is not `http://localhost:8000`; `.env.example` shows the local default.
 
 Use the backend's analyst demo account for alert review. Administrator screens and data-science jobs are exposed by the backend API; this small analyst UI does not implement those screens.
+
+## Build for production
+
+```bash
+npm run build
+```
+
+The optimized static files are written to `dist/`. Serve that folder with any static web server. Note that the provided `Dockerfile` runs the Vite dev server on port 5173, not the production build.
