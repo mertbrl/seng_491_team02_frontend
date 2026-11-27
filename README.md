@@ -29,4 +29,4 @@ Use the backend's analyst demo account for alert review. Administrator screens a
 npm run build
 ```
 
-The optimized static files are written to `dist/`. Serve that folder with any static web server. Note that the provided `Dockerfile` runs the Vite dev server on port 5173, not the production build.
+The optimized static files are written to `dist/`. Run `npm run preview` to check the production build locally at `http://localhost:4173`, or serve that folder with any static web server. Note that the provided `Dockerfile` runs the Vite dev server on port 5173, not the production build.
