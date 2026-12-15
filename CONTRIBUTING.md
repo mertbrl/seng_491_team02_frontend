@@ -1,8 +1,3 @@
----
-
-### 2. Frontend Reposu İçin `CONTRIBUTING.md` (`mertbrl/seng_491_team02_frontend`)
-
-```markdown
 # Contributing to SENG 491 Team 02 — Frontend
 
 This guide defines how the team collaborates on `mertbrl/seng_491_team02_frontend` while keeping `main` clean, stable, and traceable.
