@@ -198,8 +198,10 @@ export default function App() {
       </form>
 
       <section className="reports-panel">
-        <div><h2>Reports</h2><p>Generate a current alert summary and download it as HTML.</p></div>
-        <button onClick={handleGenerateReport} disabled={reporting}>{reporting ? "Generating..." : "Generate Report"}</button>
+        <div><h2>Reports</h2><p>View and download generated HTML alert summaries.</p></div>
+        {user?.role === "administrator" && (
+          <button onClick={handleGenerateReport} disabled={reporting}>{reporting ? "Generating..." : "Generate Report"}</button>
+        )}
         <ul>{reports.slice(0, 3).map((report) => (
           <li key={report.report_id}>{report.created_at} · {report.report_type}
             <button className="text-button" onClick={() => handleDownloadReport(report.report_id)}>Download</button>
