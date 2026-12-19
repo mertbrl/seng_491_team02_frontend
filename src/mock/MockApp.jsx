@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { getAlerts, getExplanation, getIncident, getIncidents } from "./api.js";
+import { InvestigationDetail, InvestigationList } from "./Investigations.jsx";
 
 const PAGE_SIZE = 50;
 const time = (iso) => iso.slice(11, 19);
@@ -36,7 +37,7 @@ const Path = ({ path }) => <span className={`path path-${path}`}>{path}</span>;
 export default function App() {
   const [page = "alerts", id, ref] = useRoute();
   const [reviews, setReviews] = useState({});
-  const nav = [["alerts", "Alerts"], ["incidents", "Incidents"]];
+  const nav = [["alerts", "Alerts"], ["incidents", "Incidents"], ["investigations", "Investigations"]];
   return (
     <div className="shell">
       <aside>
@@ -46,10 +47,14 @@ export default function App() {
             <a key={k} href={`#/${k}`} aria-current={page === k ? "page" : undefined}>{label}</a>
           ))}
         </nav>
-        <p className="sample"><b>Sample data</b>Alerts, scores and SHAP values are hand-written. The explanations of INC-0041 and INC-0042 were written by Foundation-Sec-8B running on this computer.</p>
+        <p className="sample"><b>Sample data</b>{page === "investigations"
+          ? "Investigations use a synthetic scenario; the reports are real Foundation-Sec-8B output."
+          : "Alerts, scores and SHAP values are hand-written. The explanations of INC-0041 and INC-0042 were written by Foundation-Sec-8B running on this computer."}</p>
       </aside>
       <main>
-        {page === "incidents" && id ? <Detail key={id} id={id} fromRef={ref} reviews={reviews} setReviews={setReviews} />
+        {page === "investigations" && id ? <InvestigationDetail key={id} id={id} />
+          : page === "investigations" ? <InvestigationList />
+          : page === "incidents" && id ? <Detail key={id} id={id} fromRef={ref} reviews={reviews} setReviews={setReviews} />
           : page === "incidents" ? <Incidents reviews={reviews} />
           : <Alerts reviews={reviews} />}
       </main>
