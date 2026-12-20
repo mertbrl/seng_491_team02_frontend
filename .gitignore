@@ -1,5 +1,8 @@
 node_modules/
 dist/
+wazuh-soc-plugin/node_modules/
+wazuh-soc-plugin/build/
+wazuh-soc-plugin/dist/
 .env
 .env.*
 !.env.example

@@ -1,0 +1,72 @@
+export type Verdict =
+  | 'likely_true_positive'
+  | 'likely_false_positive'
+  | 'needs_analyst';
+
+export type Severity = 'critical' | 'high' | 'medium' | 'low';
+
+export type CaseStatus =
+  | 'active'
+  | 'acknowledged'
+  | 'completed'
+  | 'false_positive';
+
+export type AnalystDecision = 'true_positive' | 'false_positive' | 'pending';
+
+export interface EvidenceItem {
+  id: string;
+  sourceIndex: string;
+  docId: string;
+  timestamp: string;
+  source: 'Wazuh' | 'Suricata';
+  summary: string;
+  verified: boolean;
+}
+
+export interface AgentTraceStep {
+  agent:
+    | 'Investigation Coordinator'
+    | 'Log Investigation Agent'
+    | 'Evidence Verification Agent';
+  role: string;
+  tool: string;
+  finding: string;
+  durationMs: number;
+  status: 'completed' | 'warning';
+}
+
+export interface Incident {
+  id: string;
+  title: string;
+  summary: string;
+  severity: Severity;
+  verdict: Verdict;
+  confidence: number;
+  rawAlertCount: number;
+  sources: string[];
+  host: string;
+  sourceIp: string;
+  targetUser?: string;
+  mitreTechniques: string[];
+  firstSeen: string;
+  lastSeen: string;
+  groupingMethod: string;
+  caseStatus: CaseStatus;
+  anchorFindingId: string;
+  analystDecision: AnalystDecision;
+  analystNote?: string;
+  updatedAt: string;
+  agentTrace: AgentTraceStep[];
+  evidence: EvidenceItem[];
+}
+
+export interface IncidentsSummary {
+  totalRawAlerts: number;
+  totalIncidents: number;
+  noiseReductionPct: number;
+  verifiedEvidenceCount: number;
+  totalEvidenceCount: number;
+  truePositiveCount: number;
+  falsePositiveCount: number;
+  pendingCount: number;
+}

@@ -1,0 +1,13 @@
+{
+  "name": "soc-investigations",
+  "version": "5.0.0",
+  "description": "SOC Agentic Investigation plugin for Wazuh 5.0 Dashboard (OpenSearch Dashboards 3.6.0)",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  }
+}
