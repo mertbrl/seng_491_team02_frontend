@@ -48,7 +48,7 @@ export default function App() {
           ))}
         </nav>
         <p className="sample"><b>Sample data</b>{page === "investigations"
-          ? "Investigations use a synthetic scenario; the reports are real Foundation-Sec-8B output."
+          ? "Investigations: real AIT-ADS incidents and a synthetic scenario; the reports are real Foundation-Sec-8B output."
           : "Alerts, scores and SHAP values are hand-written. The explanations of INC-0041 and INC-0042 were written by Foundation-Sec-8B running on this computer."}</p>
       </aside>
       <main>

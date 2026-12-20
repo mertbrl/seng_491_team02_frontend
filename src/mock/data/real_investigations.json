@@ -1,0 +1,1733 @@
+{
+ "note": "AIT-ADS, scenario russellmitchell. Alerts and labels are real; the agent searched the log lines kept inside the alerts (AIT-LDSv2 not used yet).",
+ "loading": {
+  "read": 41488,
+  "suricata_fast_log_copies": 9186,
+  "mail_info_copies": 4844,
+  "other_duplicates": 4948,
+  "kept": 22510
+ },
+ "methods": [
+  {
+   "method": "time only, 60 s",
+   "groups": 1002,
+   "groups_to_investigate": 800,
+   "groups_with_attack_alerts": 22,
+   "background_alerts_merged_into_them": 45,
+   "campaign": {
+    "precision": 0.9818,
+    "recall": 0.9232,
+    "f1": 0.9516
+   }
+  },
+  {
+   "method": "time only, 300 s",
+   "groups": 185,
+   "groups_to_investigate": 143,
+   "groups_with_attack_alerts": 6,
+   "background_alerts_merged_into_them": 2701,
+   "campaign": {
+    "precision": 0.7904,
+    "recall": 0.9246,
+    "f1": 0.8523
+   }
+  },
+  {
+   "method": "rules, 300 s window",
+   "groups": 7019,
+   "groups_to_investigate": 1470,
+   "groups_with_attack_alerts": 175,
+   "background_alerts_merged_into_them": 14,
+   "campaign": {
+    "precision": 0.996,
+    "recall": 0.9187,
+    "f1": 0.9558
+   }
+  },
+  {
+   "method": "rules, 900 s window",
+   "groups": 6663,
+   "groups_to_investigate": 1114,
+   "groups_with_attack_alerts": 171,
+   "background_alerts_merged_into_them": 199,
+   "campaign": {
+    "precision": 0.9927,
+    "recall": 0.9188,
+    "f1": 0.9543
+   }
+  },
+  {
+   "method": "rules, 900 s, level >= 6",
+   "groups": 6678,
+   "groups_to_investigate": 1114,
+   "groups_with_attack_alerts": 171,
+   "background_alerts_merged_into_them": 197,
+   "campaign": {
+    "precision": 0.9927,
+    "recall": 0.9188,
+    "f1": 0.9543
+   }
+  },
+  {
+   "method": "rules, 900 s, routine muted",
+   "groups": 14422,
+   "groups_to_investigate": 72,
+   "groups_with_attack_alerts": 327,
+   "background_alerts_merged_into_them": 0,
+   "campaign": {
+    "precision": 1.0,
+    "recall": 0.9182,
+    "f1": 0.9574
+   }
+  }
+ ],
+ "phases": [
+  {
+   "phase": "network_scans",
+   "alerts": 7,
+   "groups": 7,
+   "share_in_largest_group": 0.143,
+   "largest_group_size": 1,
+   "background_in_largest_group": 0,
+   "top_rules": [
+    [
+     "ClamAV database update",
+     7
+    ]
+   ]
+  },
+  {
+   "phase": "service_scans",
+   "alerts": 123,
+   "groups": 5,
+   "share_in_largest_group": 0.886,
+   "largest_group_size": 7736,
+   "background_in_largest_group": 0,
+   "top_rules": [
+    [
+     "Web server 400 error code.",
+     43
+    ],
+    [
+     "Suricata: Alert - ET SCAN Possible Nmap User-Agent",
+     27
+    ],
+    [
+     "Apache: Attempt to access forbidden file or direct",
+     24
+    ]
+   ]
+  },
+  {
+   "phase": "dirb",
+   "alerts": 4459,
+   "groups": 1,
+   "share_in_largest_group": 1.0,
+   "largest_group_size": 7736,
+   "background_in_largest_group": 0,
+   "top_rules": [
+    [
+     "Web server 400 error code.",
+     4123
+    ],
+    [
+     "Multiple web server 400 error codes from same sour",
+     321
+    ],
+    [
+     "Apache: Attempt to access forbidden file or direct",
+     7
+    ]
+   ]
+  },
+  {
+   "phase": "wpscan",
+   "alerts": 3170,
+   "groups": 2,
+   "share_in_largest_group": 0.999,
+   "largest_group_size": 7736,
+   "background_in_largest_group": 0,
+   "top_rules": [
+    [
+     "Web server 400 error code.",
+     2939
+    ],
+    [
+     "Multiple web server 400 error codes from same sour",
+     227
+    ],
+    [
+     "Apache: Attempt to access forbidden directory inde",
+     1
+    ]
+   ]
+  },
+  {
+   "phase": "webshell",
+   "alerts": 2,
+   "groups": 1,
+   "share_in_largest_group": 1.0,
+   "largest_group_size": 4,
+   "background_in_largest_group": 0,
+   "top_rules": [
+    [
+     "Suricata: Alert - SURICATA TLS invalid record/traf",
+     1
+    ],
+    [
+     "Suricata: Alert - SURICATA TLS invalid record type",
+     1
+    ]
+   ]
+  },
+  {
+   "phase": "cracking",
+   "alerts": 8,
+   "groups": 8,
+   "share_in_largest_group": 0.125,
+   "largest_group_size": 2,
+   "background_in_largest_group": 0,
+   "top_rules": [
+    [
+     "ClamAV database update",
+     7
+    ],
+    [
+     "Suricata: Alert - SURICATA HTTP unable to match re",
+     1
+    ]
+   ]
+  },
+  {
+   "phase": "privilege_escalation",
+   "alerts": 6,
+   "groups": 6,
+   "share_in_largest_group": 0.167,
+   "largest_group_size": 1,
+   "background_in_largest_group": 0,
+   "top_rules": [
+    [
+     "PAM: Login session opened.",
+     2
+    ],
+    [
+     "Successful sudo to ROOT executed.",
+     2
+    ],
+    [
+     "User successfully changed UID.",
+     1
+    ]
+   ]
+  },
+  {
+   "phase": "dnsteal",
+   "alerts": 296,
+   "groups": 146,
+   "share_in_largest_group": 0.169,
+   "largest_group_size": 148,
+   "background_in_largest_group": 98,
+   "top_rules": [
+    [
+     "Dovecot Authentication Success.",
+     125
+    ],
+    [
+     "Suricata: Alert - SURICATA TLS invalid record/traf",
+     82
+    ],
+    [
+     "Suricata: Alert - SURICATA TLS invalid handshake m",
+     82
+    ]
+   ]
+  }
+ ],
+ "incidents": [
+  {
+   "incident_id": "RM-01",
+   "alert_ids": [
+    "AL-11156",
+    "AL-11160",
+    "AL-11161",
+    "AL-11184",
+    "AL-11186",
+    "AL-11193",
+    "AL-11218",
+    "AL-11229",
+    "AL-11278",
+    "AL-11300",
+    "AL-11282",
+    "AL-13725",
+    "AL-14764",
+    "AL-14919",
+    "AL-15749",
+    "AL-15750",
+    "AL-18904",
+    "AL-18905"
+   ],
+   "hosts": [
+    "10.143.0.103",
+    "10.143.2.4",
+    "172.19.128.1",
+    "172.19.130.106",
+    "172.19.130.4",
+    "172.19.130.68",
+    "172.19.131.174",
+    "192.168.231.164",
+    "192.168.231.254",
+    "192.168.231.56"
+   ],
+   "ips": [
+    "10.143.2.4",
+    "172.19.130.106",
+    "172.19.130.4",
+    "172.19.130.68",
+    "172.19.131.174",
+    "192.168.230.122",
+    "192.168.230.4"
+   ],
+   "start": "2022-01-24T03:56:47Z",
+   "end": "2022-01-24T03:58:12Z",
+   "max_level": 10,
+   "correlation_reasons": [
+    "7734 alerts in total, linked by: same source IP (7732), same host, both level >= 4 (7696)",
+    "alerts per signature: 7105 x Web server 400 error code.; 550 x Multiple web server 400 error codes from same source ip.; 31 x Apache: Attempt to access forbidden file or directory.; 27 x Suricata: Alert - ET SCAN Possible Nmap User-Agent Observed; 9 x sshd: insecure connection attempt (scan).; 6 x Suspicious URL access.; 2 x Suricata: Alert - SURICATA TLS invalid SSLv2 header; 2 x Common web attack.",
+    "the 18 alerts listed are the first and last of each signature"
+   ],
+   "total_alerts": 7734,
+   "alerts": [
+    {
+     "alert_id": "AL-11156",
+     "ts": "2022-01-24T03:56:47Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "5706",
+     "level": 6,
+     "description": "sshd: insecure connection attempt (scan).",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "Jan 24 03:56:47 intranet-server sshd[27751]: Did not receive identification string from 172.19.131.174 port 40876",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11160",
+     "ts": "2022-01-24T03:56:53Z",
+     "host": "172.19.130.68",
+     "source": "wazuh",
+     "rule_id": "31101",
+     "level": 5,
+     "description": "Web server 400 error code.",
+     "src_ip": "192.168.230.122",
+     "dest_ip": null,
+     "log": "192.168.230.122 - - [24/Jan/2022:03:56:53 +0000] \"GET / HTTP/1.0\" 403 363 \"-\" \"-\"",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11161",
+     "ts": "2022-01-24T03:56:53Z",
+     "host": "172.19.130.68",
+     "source": "wazuh",
+     "rule_id": "30305",
+     "level": 5,
+     "description": "Apache: Attempt to access forbidden file or directory.",
+     "src_ip": "192.168.230.122",
+     "dest_ip": null,
+     "log": "[Mon Jan 24 03:56:53.606664 2022] [authz_core:error] [pid 19928] [client 192.168.230.122:34548] AH01630: client denied by server configuration: /var/www/html/",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11184",
+     "ts": "2022-01-24T03:57:01Z",
+     "host": "172.19.130.68",
+     "source": "wazuh",
+     "rule_id": "31151",
+     "level": 10,
+     "description": "Multiple web server 400 error codes from same source ip.",
+     "src_ip": "192.168.230.122",
+     "dest_ip": null,
+     "log": "192.168.230.122 - - [24/Jan/2022:03:57:01 +0000] \"GET /HNAP1 HTTP/1.1\" 403 3284 \"-\" \"Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.h",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11186",
+     "ts": "2022-01-24T03:57:01Z",
+     "host": "172.19.130.4",
+     "source": "suricata",
+     "rule_id": "86601",
+     "level": 3,
+     "description": "Suricata: Alert - SURICATA TLS invalid SSLv2 header",
+     "src_ip": "192.168.230.122",
+     "dest_ip": "172.19.130.4",
+     "log": "",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11193",
+     "ts": "2022-01-24T03:57:01Z",
+     "host": "172.19.130.68",
+     "source": "suricata",
+     "rule_id": "86601",
+     "level": 3,
+     "description": "Suricata: Alert - ET SCAN Possible Nmap User-Agent Observed",
+     "src_ip": "192.168.230.122",
+     "dest_ip": "172.19.130.68",
+     "log": "/sdk",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11218",
+     "ts": "2022-01-24T03:57:04Z",
+     "host": "192.168.231.56",
+     "source": "wazuh",
+     "rule_id": "5706",
+     "level": 6,
+     "description": "sshd: insecure connection attempt (scan).",
+     "src_ip": "192.168.230.122",
+     "dest_ip": null,
+     "log": "Jan 24 03:57:04 davey-mail sshd[31684]: Did not receive identification string from 192.168.230.122 port 36028",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11229",
+     "ts": "2022-01-24T03:57:17Z",
+     "host": "172.19.130.4",
+     "source": "suricata",
+     "rule_id": "86601",
+     "level": 3,
+     "description": "Suricata: Alert - SURICATA TLS invalid SSLv2 header",
+     "src_ip": "172.19.131.174",
+     "dest_ip": "172.19.130.4",
+     "log": "",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11278",
+     "ts": "2022-01-24T03:57:18Z",
+     "host": "172.19.130.106",
+     "source": "suricata",
+     "rule_id": "86601",
+     "level": 3,
+     "description": "Suricata: Alert - ET SCAN Possible Nmap User-Agent Observed",
+     "src_ip": "172.19.131.174",
+     "dest_ip": "172.19.130.106",
+     "log": "/HNAP1",
+     "truth": "service_scans"
+    },
+    {
+     "alert_id": "AL-11300",
+     "ts": "2022-01-24T03:57:26Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "31104",
+     "level": 6,
+     "description": "Common web attack.",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "172.19.131.174 - - [24/Jan/2022:03:57:26 +0000] \"GET /_mem_bin HTTP/1.1\" 404 363 \"-\" \"Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)\"",
+     "truth": "dirb"
+    },
+    {
+     "alert_id": "AL-11282",
+     "ts": "2022-01-24T03:57:26Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "31516",
+     "level": 6,
+     "description": "Suspicious URL access.",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "172.19.131.174 - - [24/Jan/2022:03:57:26 +0000] \"GET /.htaccess HTTP/1.1\" 403 366 \"-\" \"Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)\"",
+     "truth": "dirb"
+    },
+    {
+     "alert_id": "AL-13725",
+     "ts": "2022-01-24T03:57:33Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "31104",
+     "level": 6,
+     "description": "Common web attack.",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "172.19.131.174 - - [24/Jan/2022:03:57:33 +0000] \"GET /msadc HTTP/1.1\" 404 363 \"-\" \"Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)\"",
+     "truth": "dirb"
+    },
+    {
+     "alert_id": "AL-14764",
+     "ts": "2022-01-24T03:57:36Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "31516",
+     "level": 6,
+     "description": "Suspicious URL access.",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "172.19.131.174 - - [24/Jan/2022:03:57:36 +0000] \"GET /server-status HTTP/1.1\" 403 366 \"-\" \"Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)\"",
+     "truth": "dirb"
+    },
+    {
+     "alert_id": "AL-14919",
+     "ts": "2022-01-24T03:57:36Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "30305",
+     "level": 5,
+     "description": "Apache: Attempt to access forbidden file or directory.",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "[Mon Jan 24 03:57:36.476812 2022] [authz_core:error] [pid 23314] [client 172.19.131.174:36140] AH01630: client denied by server configuration: /var/www/intranet",
+     "truth": "dirb"
+    },
+    {
+     "alert_id": "AL-15749",
+     "ts": "2022-01-24T03:57:54Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "30306",
+     "level": 5,
+     "description": "Apache: Attempt to access forbidden directory index.",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "[Mon Jan 24 03:57:54.058025 2022] [autoindex:error] [pid 23059] [client 172.19.131.174:36166] AH01276: Cannot serve directory /var/www/intranet.smith.russellmit",
+     "truth": "wpscan"
+    },
+    {
+     "alert_id": "AL-15750",
+     "ts": "2022-01-24T03:57:56Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "31122",
+     "level": 5,
+     "description": "Web server 500 error code (Internal Error).",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "172.19.131.174 - - [24/Jan/2022:03:57:56 +0000] \"GET /wp-content/themes/go/ HTTP/1.1\" 500 191 \"https://intranet.smith.russellmitchell.com\" \"WPScan v3.8.20 (http",
+     "truth": "wpscan"
+    },
+    {
+     "alert_id": "AL-18904",
+     "ts": "2022-01-24T03:58:12Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "31101",
+     "level": 5,
+     "description": "Web server 400 error code.",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "172.19.131.174 - - [24/Jan/2022:03:58:12 +0000] \"HEAD /?attachment_id=81 HTTP/1.1\" 404 335 \"https://intranet.smith.russellmitchell.com\" \"WPScan v3.8.20 (https:/",
+     "truth": "wpscan"
+    },
+    {
+     "alert_id": "AL-18905",
+     "ts": "2022-01-24T03:58:12Z",
+     "host": "10.143.2.4",
+     "source": "wazuh",
+     "rule_id": "31151",
+     "level": 10,
+     "description": "Multiple web server 400 error codes from same source ip.",
+     "src_ip": "172.19.131.174",
+     "dest_ip": null,
+     "log": "172.19.131.174 - - [24/Jan/2022:03:58:12 +0000] \"HEAD /?attachment_id=93 HTTP/1.1\" 404 335 \"https://intranet.smith.russellmitchell.com\" \"WPScan v3.8.20 (https:/",
+     "truth": "wpscan"
+    }
+   ],
+   "truth_text": "inside attack phases: dirb, service_scans, wpscan",
+   "runs": {
+    "investigation": {
+     "report": {
+      "summary": "Incident RM-01: Potential Malicious Activity",
+      "timeline": [
+       {
+        "time": "03:56",
+        "ref": "AL-11156",
+        "event": "sshd: insecure connection attempt (scan) from 172.19.131.174 to 10.143.2.4"
+       },
+       {
+        "time": "03:56",
+        "ref": "AL-11160",
+        "event": "Web server 400 error code on 172.19.130.68"
+       },
+       {
+        "time": "03:56",
+        "ref": "AL-11161",
+        "event": "Apache: Attempt to access forbidden file or directory on 172.19.130.68"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11184",
+        "event": "Multiple web server 400 error codes from 192.168.230.122 to 172.19.130.68"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11186",
+        "event": "Suricata: Alert - TLS invalid SSLv2 header from 192.168.230.122 to 172.19.130.4"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11193",
+        "event": "Suricata: Alert - Possible Nmap User-Agent Observed from 192.168.230.122 to 172.19.130.68"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11218",
+        "event": "sshd: insecure connection attempt (scan) from 192.168.230.122 to 192.168.231.56"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11278",
+        "event": "Suricata: Alert - Possible Nmap User-Agent Observed from 172.19.131.174 to 172.19.130.106"
+       }
+      ],
+      "evidence_for_attack": [
+       {
+        "ref": "AL-11156",
+        "statement": "sshd: insecure connection attempt (scan) from 172.19.131.174 to 10.143.2.4"
+       },
+       {
+        "ref": "AL-11184",
+        "statement": "Multiple web server 400 error codes from same source IP"
+       },
+       {
+        "ref": "AL-11186",
+        "statement": "Suricata: Alert - TLS invalid SSLv2 header from 192.168.230.122 to 172.19.130.4"
+       },
+       {
+        "ref": "AL-11193",
+        "statement": "Suricata: Alert - Possible Nmap User-Agent Observed from 192.168.230.122 to 172.19.130.68"
+       },
+       {
+        "ref": "AL-11218",
+        "statement": "sshd: insecure connection attempt (scan) from 192.168.230.122 to 192.168.231.56"
+       },
+       {
+        "ref": "AL-11278",
+        "statement": "Suricata: Alert - Possible Nmap User-Agent Observed from 172.19.131.174 to 172.19.130.106"
+       }
+      ],
+      "evidence_for_normal_activity": [
+       {
+        "ref": "LOG-2",
+        "statement": "User jhall logged in via su command on 10.143.2.4"
+       },
+       {
+        "ref": "LOG-3",
+        "statement": "Session opened for user jhall by www-data"
+       },
+       {
+        "ref": "LOG-4",
+        "statement": "User jhall executed sudo command to list files on 10.143.2.4"
+       },
+       {
+        "ref": "LOG-5",
+        "statement": "User jhall attempted to read /etc/shadow using sudo on 10.143.2.4"
+       },
+       {
+        "ref": "LOG-6",
+        "statement": "Session opened for user root by jhall via sudo on 10.143.2.4"
+       },
+       {
+        "ref": "LOG-7",
+        "statement": "Session closed for user root after sudo command on 10.143.2.4"
+       }
+      ],
+      "gaps": [
+       "The search for network flows by IP '172.19.131.174' did not find any related to the suspicious activities.",
+       "The search for web requests by IP '192.168.230.122' did not find any related to the suspicious activities.",
+       "The log rows do not provide information about the user 'jhall' attempting to access the forbidden directories or files."
+      ],
+      "verdict": "malicious",
+      "confidence": "medium",
+      "attack_type": "Potential reconnaissance and attempted access to forbidden files/directories",
+      "recommended_steps": [
+       "Investigate the source IP '172.19.131.174' for any other suspicious activities.",
+       "Review the user 'jhall's' activities on 10.143.2.4 to ensure no unauthorized actions were performed.",
+       "Implement additional monitoring and logging for SSH and web server activities to improve detection capabilities.",
+       "Consider blocking or restricting access from the source IP '172.19.131.174' if malicious activity is confirmed."
+      ]
+     },
+     "verification": "verified",
+     "problems": [],
+     "attempts": 1,
+     "steps": [
+      {
+       "tool": "auth_events",
+       "args": {
+        "host": "10.143.2.4"
+       },
+       "result": "found",
+       "rows": 7,
+       "total": 7,
+       "refs": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7"
+       ]
+      },
+      {
+       "tool": "web_requests_by_ip",
+       "args": {
+        "ip": "192.168.230.122"
+       },
+       "result": "found",
+       "rows": 8,
+       "total": 18,
+       "refs": [
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-10",
+        "LOG-11",
+        "LOG-13"
+       ]
+      },
+      {
+       "tool": "network_flows_by_ip",
+       "args": {
+        "ip": "172.19.131.174"
+       },
+       "result": "found",
+       "rows": 8,
+       "total": 33,
+       "refs": [
+        "LOG-14",
+        "LOG-14",
+        "LOG-15",
+        "LOG-15",
+        "LOG-16",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18"
+       ]
+      },
+      {
+       "tool": "auth_lines_with_ip",
+       "args": {
+        "host": "10.143.2.4",
+        "ip": "172.19.131.174"
+       },
+       "result": "found",
+       "rows": 1,
+       "total": 1,
+       "refs": [
+        "LOG-1"
+       ]
+      }
+     ],
+     "evidence": {
+      "LOG-1": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T03:56:47Z",
+       "host": "10.143.2.4",
+       "line": "Jan 24 03:56:47 intranet-server sshd[27751]: Did not receive identification string from 172.19.131.174 port 40876"
+      },
+      "LOG-2": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T04:37:40Z",
+       "host": "10.143.2.4",
+       "line": "Jan 24 04:37:40 intranet-server su[27950]: + /dev/pts/1 www-data:jhall"
+      },
+      "LOG-3": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T04:37:40Z",
+       "host": "10.143.2.4",
+       "line": "Jan 24 04:37:40 intranet-server su[27950]: pam_unix(su:session): session opened for user jhall by (uid=33)"
+      },
+      "LOG-4": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T04:37:58Z",
+       "host": "10.143.2.4",
+       "line": "Jan 24 04:37:58 intranet-server sudo:    jhall : TTY=pts/1 ; PWD=/var/www/intranet.smith.russellmitchell.com/wp-content/uploads/2022/01 ; USER=root ; COMMAND=list"
+      },
+      "LOG-5": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T04:38:06Z",
+       "host": "10.143.2.4",
+       "line": "Jan 24 04:38:06 intranet-server sudo:    jhall : TTY=pts/1 ; PWD=/var/www/intranet.smith.russellmitchell.com/wp-content/uploads/2022/01 ; USER=root ; COMMAND=/bin/cat /etc/shadow"
+      },
+      "LOG-6": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T04:38:06Z",
+       "host": "10.143.2.4",
+       "line": "Jan 24 04:38:06 intranet-server sudo: pam_unix(sudo:session): session opened for user root by (uid=0)"
+      },
+      "LOG-7": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T04:38:06Z",
+       "host": "10.143.2.4",
+       "line": "Jan 24 04:38:06 intranet-server sudo: pam_unix(sudo:session): session closed for user root"
+      },
+      "LOG-8": {
+       "tool": "web_requests_by_ip",
+       "ts": "2022-01-24T03:56:53Z",
+       "host": "172.19.130.68",
+       "src_ip": "192.168.230.122",
+       "method": "GET",
+       "path": "/",
+       "status": 403,
+       "user_agent": "-"
+      },
+      "LOG-9": {
+       "tool": "web_requests_by_ip",
+       "ts": "2022-01-24T03:56:59Z",
+       "host": "172.19.130.68",
+       "src_ip": "192.168.230.122",
+       "method": "GET",
+       "path": "/",
+       "status": 403,
+       "user_agent": "-"
+      },
+      "LOG-10": {
+       "tool": "web_requests_by_ip",
+       "ts": "2022-01-24T03:57:01Z",
+       "host": "172.19.130.68",
+       "src_ip": "192.168.230.122",
+       "method": "POST",
+       "path": "/sdk",
+       "status": 403,
+       "user_agent": "Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)"
+      },
+      "LOG-11": {
+       "tool": "web_requests_by_ip",
+       "ts": "2022-01-24T03:57:01Z",
+       "host": "172.19.130.68",
+       "src_ip": "192.168.230.122",
+       "method": "GET",
+       "path": "/",
+       "status": 403,
+       "user_agent": "-"
+      },
+      "LOG-12": {
+       "tool": "web_requests_by_ip",
+       "ts": "2022-01-24T03:57:01Z",
+       "host": "172.19.130.68",
+       "src_ip": "192.168.230.122",
+       "method": "GET",
+       "path": "/nmaplowercheck1642996621",
+       "status": 403,
+       "user_agent": "Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)"
+      },
+      "LOG-13": {
+       "tool": "web_requests_by_ip",
+       "ts": "2022-01-24T03:57:01Z",
+       "host": "172.19.130.68",
+       "src_ip": "192.168.230.122",
+       "method": "GET",
+       "path": "/HNAP1",
+       "status": 403,
+       "user_agent": "Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)"
+      },
+      "LOG-14": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T03:57:01Z",
+       "src_ip": "172.19.131.174",
+       "dest_ip": "10.143.2.4",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 1542
+      },
+      "LOG-15": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T03:57:01Z",
+       "src_ip": "172.19.131.174",
+       "dest_ip": "10.143.2.4",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 1034
+      },
+      "LOG-16": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T03:57:01Z",
+       "src_ip": "172.19.131.174",
+       "dest_ip": "10.143.2.4",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 1081
+      },
+      "LOG-17": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T03:57:02Z",
+       "src_ip": "10.143.2.4",
+       "dest_ip": "172.19.131.174",
+       "dest_port": 38748,
+       "proto": "TCP",
+       "bytes": 17791
+      },
+      "LOG-18": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T03:57:15Z",
+       "src_ip": "172.19.130.4",
+       "dest_ip": "172.19.131.174",
+       "dest_port": 53440,
+       "proto": "TCP",
+       "bytes": 352
+      }
+     },
+     "model": "foundation-sec",
+     "latency_s": 57.6
+    },
+    "alerts_only": {
+     "report": {
+      "summary": "Incident RM-01: Potential Cyber Attack",
+      "timeline": [
+       {
+        "time": "03:56",
+        "ref": "AL-11156",
+        "event": "sshd: insecure connection attempt (scan) from 172.19.131.174 to 10.143.2.4"
+       },
+       {
+        "time": "03:56",
+        "ref": "AL-11160",
+        "event": "Web server 400 error code on 172.19.130.68 from 192.168.230.122"
+       },
+       {
+        "time": "03:56",
+        "ref": "AL-11161",
+        "event": "Apache: Attempt to access forbidden file or directory on 172.19.130.68 from 192.168.230.122"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11184",
+        "event": "Multiple web server 400 error codes from 192.168.230.122 to 172.19.130.68"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11186",
+        "event": "Suricata: Alert - SURICATA TLS invalid SSLv2 header from 192.168.230.122 to 172.19.130.4"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11193",
+        "event": "Suricata: Alert - ET SCAN Possible Nmap User-Agent Observed from 192.168.230.122 to 172.19.130.68"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11218",
+        "event": "sshd: insecure connection attempt (scan) from 192.168.230.122 to 192.168.231.56"
+       },
+       {
+        "time": "03:57",
+        "ref": "AL-11282",
+        "event": "Suspicious URL access from 172.19.131.174 to 10.143.2.4"
+       }
+      ],
+      "evidence_for_attack": [
+       {
+        "ref": "AL-11156",
+        "statement": "sshd: insecure connection attempt (scan) from 172.19.131.174 to 10.143.2.4"
+       },
+       {
+        "ref": "AL-11184",
+        "statement": "Multiple web server 400 error codes from same source IP"
+       },
+       {
+        "ref": "AL-11186",
+        "statement": "Suricata: Alert - SURICATA TLS invalid SSLv2 header"
+       },
+       {
+        "ref": "AL-11193",
+        "statement": "Suricata: Alert - ET SCAN Possible Nmap User-Agent Observed"
+       },
+       {
+        "ref": "AL-11218",
+        "statement": "sshd: insecure connection attempt (scan) from 192.168.230.122 to 192.168.231.56"
+       },
+       {
+        "ref": "AL-11282",
+        "statement": "Suspicious URL access from 172.19.131.174 to 10.143.2.4"
+       }
+      ],
+      "evidence_for_normal_activity": [
+       {
+        "ref": "AL-11160",
+        "statement": "Web server 400 error code on 172.19.130.68 from 192.168.230.122"
+       },
+       {
+        "ref": "AL-11161",
+        "statement": "Apache: Attempt to access forbidden file or directory on 172.19.130.68 from 192.168.230.122"
+       },
+       {
+        "ref": "AL-15749",
+        "statement": "Apache: Attempt to access forbidden directory index on 10.143.2.4 from 172.19.131.174"
+       },
+       {
+        "ref": "AL-15750",
+        "statement": "Web server 500 error code (Internal Error) on 10.143.2.4 from 172.19.131.174"
+       },
+       {
+        "ref": "AL-18904",
+        "statement": "Web server 400 error code on 10.143.2.4 from 172.19.131.174"
+       },
+       {
+        "ref": "AL-18905",
+        "statement": "Multiple web server 400 error codes from same source IP on 10.143.2.4 from 172.19.131.174"
+       }
+      ],
+      "gaps": [
+       "Unable to verify the legitimacy of the source IP 172.19.131.174 due to lack of historical data.",
+       "No further actions were taken on the hosts after the alerts were triggered.",
+       "No user accounts were identified in the logs that could be associated with the source IP."
+      ],
+      "verdict": "malicious",
+      "confidence": "medium",
+      "attack_type": "Potential reconnaissance and exploitation attempt",
+      "recommended_steps": [
+       "Investigate the source IP 172.19.131.174 for any known malicious activity.",
+       "Review and update firewall and IDS/IPS rules to block or alert on similar activities.",
+       "Conduct a thorough audit of the affected systems for any signs of compromise.",
+       "Implement additional monitoring and logging to improve detection capabilities for future incidents."
+      ]
+     },
+     "verification": "verified",
+     "problems": [],
+     "attempts": 1,
+     "steps": [],
+     "evidence": {},
+     "model": "foundation-sec",
+     "latency_s": 33.9
+    }
+   }
+  },
+  {
+   "incident_id": "RM-02",
+   "alert_ids": [
+    "AL-20026",
+    "AL-20044",
+    "AL-20185",
+    "AL-20186"
+   ],
+   "hosts": [
+    "172.19.130.4"
+   ],
+   "ips": [
+    "172.19.130.4"
+   ],
+   "start": "2022-01-24T09:47:41Z",
+   "end": "2022-01-24T10:17:52Z",
+   "max_level": 10,
+   "correlation_reasons": [
+    "19 alerts in total, linked by: same source IP (18), same host, both level >= 4 (18)",
+    "alerts per signature: 15 x Dovecot Invalid User Login Attempt.; 4 x Dovecot brute force attack (multiple auth failures).",
+    "the 4 alerts listed are the first and last of each signature"
+   ],
+   "total_alerts": 19,
+   "alerts": [
+    {
+     "alert_id": "AL-20026",
+     "ts": "2022-01-24T09:47:41Z",
+     "host": "172.19.130.4",
+     "source": "wazuh",
+     "rule_id": "9705",
+     "level": 5,
+     "description": "Dovecot Invalid User Login Attempt.",
+     "src_ip": "172.19.130.4",
+     "dest_ip": "172.19.130.4",
+     "log": "Jan 24 09:47:41 mail dovecot: imap-login: Disconnected (auth failed, 3 attempts in 14 secs): user=<alyssa.hayes>, method=PLAIN, rip=172.19.130.4, lip=172.19.130",
+     "truth": "-"
+    },
+    {
+     "alert_id": "AL-20044",
+     "ts": "2022-01-24T09:49:46Z",
+     "host": "172.19.130.4",
+     "source": "wazuh",
+     "rule_id": "9751",
+     "level": 10,
+     "description": "Dovecot brute force attack (multiple auth failures).",
+     "src_ip": "172.19.130.4",
+     "dest_ip": "172.19.130.4",
+     "log": "Jan 24 09:49:46 mail dovecot: imap-login: Disconnected (auth failed, 4 attempts in 20 secs): user=<alyssa.hayes>, method=PLAIN, rip=172.19.130.4, lip=172.19.130",
+     "truth": "-"
+    },
+    {
+     "alert_id": "AL-20185",
+     "ts": "2022-01-24T10:17:52Z",
+     "host": "172.19.130.4",
+     "source": "wazuh",
+     "rule_id": "9751",
+     "level": 10,
+     "description": "Dovecot brute force attack (multiple auth failures).",
+     "src_ip": "172.19.130.4",
+     "dest_ip": "172.19.130.4",
+     "log": "Jan 24 10:17:52 mail dovecot: imap-login: Disconnected (auth failed, 4 attempts in 12 secs): user=<alyssa.hayes>, method=PLAIN, rip=172.19.130.4, lip=172.19.130",
+     "truth": "-"
+    },
+    {
+     "alert_id": "AL-20186",
+     "ts": "2022-01-24T10:17:52Z",
+     "host": "172.19.130.4",
+     "source": "wazuh",
+     "rule_id": "9705",
+     "level": 5,
+     "description": "Dovecot Invalid User Login Attempt.",
+     "src_ip": "172.19.130.4",
+     "dest_ip": "172.19.130.4",
+     "log": "Jan 24 10:17:52 mail dovecot: imap-login: Disconnected (auth failed, 4 attempts in 12 secs): user=<alyssa.hayes>, method=PLAIN, rip=172.19.130.4, lip=172.19.130",
+     "truth": "-"
+    }
+   ],
+   "truth_text": "outside every attack phase",
+   "runs": {
+    "investigation": {
+     "report": {
+      "summary": "Incident RM-02: Potential Brute Force Attack on Dovecot Server",
+      "timeline": [
+       {
+        "time": "09:47",
+        "ref": "AL-20026",
+        "event": "Dovecot Invalid User Login Attempt: user=<alyssa.hayes>, method=PLAIN, rip=172.19.130.4"
+       },
+       {
+        "time": "09:49",
+        "ref": "AL-20044",
+        "event": "Dovecot Brute Force Attack (multiple auth failures): user=<alyssa.hayes>, method=PLAIN, rip=172.19.130.4"
+       },
+       {
+        "time": "10:17",
+        "ref": "AL-20185",
+        "event": "Dovecot Brute Force Attack (multiple auth failures): user=<alyssa.hayes>, method=PLAIN, rip=172.19.130.4"
+       },
+       {
+        "time": "10:17",
+        "ref": "AL-20186",
+        "event": "Dovecot Invalid User Login Attempt: user=<alyssa.hayes>, method=PLAIN, rip=172.19.130.4"
+       },
+       {
+        "time": "09:15",
+        "ref": "LOG-1",
+        "event": "Legitimate Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4"
+       },
+       {
+        "time": "09:15",
+        "ref": "LOG-2",
+        "event": "Legitimate Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4"
+       },
+       {
+        "time": "09:15",
+        "ref": "LOG-3",
+        "event": "Legitimate Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4"
+       },
+       {
+        "time": "09:15",
+        "ref": "LOG-4",
+        "event": "Legitimate Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4"
+       }
+      ],
+      "evidence_for_attack": [
+       {
+        "ref": "AL-20044",
+        "statement": "Multiple auth failures for user <alyssa.hayes> within 20 seconds."
+       },
+       {
+        "ref": "AL-20185",
+        "statement": "Multiple auth failures for user <alyssa.hayes> within 12 seconds."
+       }
+      ],
+      "evidence_for_normal_activity": [
+       {
+        "ref": "LOG-1",
+        "statement": "Legitimate login attempt for user <dorothy.ellis> at 09:15:15Z."
+       },
+       {
+        "ref": "LOG-2",
+        "statement": "Another legitimate login attempt for user <dorothy.ellis> at 09:15:15Z."
+       },
+       {
+        "ref": "LOG-3",
+        "statement": "Another legitimate login attempt for user <dorothy.ellis> at 09:15:15Z."
+       },
+       {
+        "ref": "LOG-4",
+        "statement": "Another legitimate login attempt for user <dorothy.ellis> at 09:15:16Z."
+       },
+       {
+        "ref": "LOG-5",
+        "statement": "Legitimate login attempt for user <dorothy.ellis> at 09:18:08Z."
+       },
+       {
+        "ref": "LOG-6",
+        "statement": "Legitimate login attempt for user <dorothy.ellis> at 09:18:24Z."
+       }
+      ],
+      "gaps": [
+       "No network flows or web requests found for the source IP 172.19.130.4 during the incident timeframe.",
+       "Search for 'dorothy.ellis' found 8 log entries, but no entries for 'alyssa.hayes' were found, which could indicate a lack of legitimate activity for this user.",
+       "No other alerts or logs were found that could explain the activity as normal administrative tasks."
+      ],
+      "verdict": "malicious",
+      "confidence": "low",
+      "attack_type": "Brute Force Attack",
+      "recommended_steps": [
+       "Investigate the source IP 172.19.130.4 for any other suspicious activities.",
+       "Review the authentication logs for any other invalid login attempts.",
+       "Check for any recent changes in user accounts or configurations that might explain the activity.",
+       "Implement additional monitoring and logging to detect similar activities in the future."
+      ]
+     },
+     "verification": "unverified",
+     "problems": [
+      "verdict malicious does not follow your own evidence (2 items for attack, 6 for normal activity); change the verdict or explain with better evidence"
+     ],
+     "attempts": 3,
+     "steps": [
+      {
+       "tool": "auth_events",
+       "args": {
+        "host": "172.19.130.4"
+       },
+       "result": "found",
+       "rows": 8,
+       "total": 146,
+       "refs": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8"
+       ]
+      },
+      {
+       "tool": "web_requests_by_ip",
+       "args": {
+        "ip": "172.19.130.4"
+       },
+       "result": "empty",
+       "rows": 0,
+       "total": 0,
+       "refs": []
+      },
+      {
+       "tool": "network_flows_by_ip",
+       "args": {
+        "ip": "172.19.130.4"
+       },
+       "result": "found",
+       "rows": 8,
+       "total": 152,
+       "refs": [
+        "LOG-9",
+        "LOG-9",
+        "LOG-10",
+        "LOG-10",
+        "LOG-11",
+        "LOG-11",
+        "LOG-12",
+        "LOG-12"
+       ]
+      },
+      {
+       "tool": "auth_lines_with_ip",
+       "args": {
+        "host": "172.19.130.4",
+        "ip": "172.19.130.4"
+       },
+       "result": "found",
+       "rows": 8,
+       "total": 146,
+       "refs": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8"
+       ]
+      },
+      {
+       "tool": "search_text",
+       "args": {
+        "host": "172.19.130.4",
+        "word": "dorothy.ellis"
+       },
+       "result": "found",
+       "rows": 8,
+       "total": 29,
+       "refs": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8"
+       ]
+      }
+     ],
+     "evidence": {
+      "LOG-1": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T09:15:15Z",
+       "host": "172.19.130.4",
+       "line": "Jan 24 09:15:15 mail dovecot: imap-login: Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4, lip=172.19.130.4, mpid=6107, TLS, session=<mmcTaFDWiNysE4IE>"
+      },
+      "LOG-2": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T09:15:15Z",
+       "host": "172.19.130.4",
+       "line": "Jan 24 09:15:15 mail dovecot: imap-login: Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4, lip=172.19.130.4, mpid=6105, TLS, session=<zS8RaFDWhtysE4IE>"
+      },
+      "LOG-3": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T09:15:15Z",
+       "host": "172.19.130.4",
+       "line": "Jan 24 09:15:15 mail dovecot: imap-login: Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4, lip=172.19.130.4, mpid=6102, TLS, session=<JjoQaFDWhNysE4IE>"
+      },
+      "LOG-4": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T09:15:16Z",
+       "host": "172.19.130.4",
+       "line": "Jan 24 09:15:16 mail dovecot: imap-login: Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4, lip=172.19.130.4, mpid=6110, TLS, session=<lHQeaFDWitysE4IE>"
+      },
+      "LOG-5": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T09:18:08Z",
+       "host": "172.19.130.4",
+       "line": "Jan 24 09:18:08 mail dovecot: imap-login: Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4, lip=172.19.130.4, mpid=6130, TLS, session=<Ox9rclDWkNysE4IE>"
+      },
+      "LOG-6": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T09:18:24Z",
+       "host": "172.19.130.4",
+       "line": "Jan 24 09:18:24 mail dovecot: imap-login: Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4, lip=172.19.130.4, mpid=6134, TLS, session=<GR1dc1DWlNysE4IE>"
+      },
+      "LOG-7": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T09:18:24Z",
+       "host": "172.19.130.4",
+       "line": "Jan 24 09:18:24 mail dovecot: imap-login: Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4, lip=172.19.130.4, mpid=6132, TLS, session=<5GtWc1DWktysE4IE>"
+      },
+      "LOG-8": {
+       "tool": "auth_events",
+       "ts": "2022-01-24T09:18:41Z",
+       "host": "172.19.130.4",
+       "line": "Jan 24 09:18:41 mail dovecot: imap-login: Login: user=<dorothy.ellis>, method=PLAIN, rip=172.19.130.4, lip=172.19.130.4, mpid=6137, TLS, session=<KVtddFDWmNysE4IE>"
+      },
+      "LOG-9": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T08:50:50Z",
+       "src_ip": "172.19.130.4",
+       "dest_ip": "172.19.130.68",
+       "dest_port": 33540,
+       "proto": "TCP",
+       "bytes": 1477
+      },
+      "LOG-10": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T08:50:50Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "172.19.130.4",
+       "dest_port": 443,
+       "proto": "TCP",
+       "bytes": 2351
+      },
+      "LOG-11": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T09:03:09Z",
+       "src_ip": "172.19.130.4",
+       "dest_ip": "172.19.130.68",
+       "dest_port": 33634,
+       "proto": "TCP",
+       "bytes": 1477
+      },
+      "LOG-12": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-24T09:03:09Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "172.19.130.4",
+       "dest_port": 443,
+       "proto": "TCP",
+       "bytes": 2353
+      }
+     },
+     "model": "foundation-sec",
+     "latency_s": 97.3
+    },
+    "alerts_only": {
+     "report": {
+      "summary": "Incident RM-02: Potential Brute Force Attack on Dovecot Server",
+      "timeline": [
+       {
+        "time": "09:47",
+        "ref": "AL-20026",
+        "event": "First Dovecot Invalid User Login Attempt for user <alyssa.hayes> from source IP 172.19.130.4."
+       },
+       {
+        "time": "09:49",
+        "ref": "AL-20044",
+        "event": "First Dovecot brute force attack (multiple auth failures) for user <alyssa.hayes> from source IP 172.19.130.4."
+       },
+       {
+        "time": "10:17",
+        "ref": "AL-20185",
+        "event": "Last Dovecot brute force attack (multiple auth failures) for user <alyssa.hayes> from source IP 172.19.130.4."
+       },
+       {
+        "time": "10:17",
+        "ref": "AL-20186",
+        "event": "Last Dovecot Invalid User Login Attempt for user <alyssa.hayes> from source IP 172.19.130.4."
+       }
+      ],
+      "evidence_for_attack": [
+       {
+        "ref": "AL-20044",
+        "statement": "Multiple auth failures for user <alyssa.hayes> within 20 seconds, indicating a brute force attack."
+       },
+       {
+        "ref": "AL-20185",
+        "statement": "Multiple auth failures for user <alyssa.hayes> within 12 seconds, indicating a brute force attack."
+       }
+      ],
+      "evidence_for_normal_activity": [],
+      "gaps": [
+       "No information on the user <alyssa.hayes> or their legitimate access patterns.",
+       "No information on the source IP 172.19.130.4's history or legitimate use.",
+       "No information on other users or their login attempts on the Dovecot server."
+      ],
+      "verdict": "malicious",
+      "confidence": "medium",
+      "attack_type": "Brute Force Attack",
+      "recommended_steps": [
+       "Investigate the source IP 172.19.130.4 for any other suspicious activities.",
+       "Review the user <alyssa.hayes> account for any signs of compromise.",
+       "Implement additional monitoring and logging for Dovecot server to detect similar activities in the future.",
+       "Consider rate limiting or CAPTCHA challenges for Dovecot login attempts to mitigate brute force attacks."
+      ]
+     },
+     "verification": "verified",
+     "problems": [],
+     "attempts": 1,
+     "steps": [],
+     "evidence": {},
+     "model": "foundation-sec",
+     "latency_s": 23.1
+    }
+   }
+  },
+  {
+   "incident_id": "RM-03",
+   "alert_ids": [
+    "AL-127",
+    "AL-153"
+   ],
+   "hosts": [
+    "172.19.130.68"
+   ],
+   "ips": [
+    "172.19.130.68",
+    "91.189.88.142",
+    "91.189.91.39",
+    "91.189.95.85"
+   ],
+   "start": "2022-01-21T05:35:27Z",
+   "end": "2022-01-21T05:37:54Z",
+   "max_level": 3,
+   "correlation_reasons": [
+    "18 alerts in total, linked by: same source IP (17)",
+    "alerts per signature: 18 x Suricata: Alert - ET POLICY GNU/Linux APT User-Agent Outboun",
+    "the 2 alerts listed are the first and last of each signature"
+   ],
+   "total_alerts": 18,
+   "alerts": [
+    {
+     "alert_id": "AL-127",
+     "ts": "2022-01-21T05:35:27Z",
+     "host": "172.19.130.68",
+     "source": "suricata",
+     "rule_id": "86601",
+     "level": 3,
+     "description": "Suricata: Alert - ET POLICY GNU/Linux APT User-Agent Outbound likely related to package management",
+     "src_ip": "172.19.130.68",
+     "dest_ip": "91.189.88.142",
+     "log": "/ubuntu/dists/bionic/InRelease",
+     "truth": "-"
+    },
+    {
+     "alert_id": "AL-153",
+     "ts": "2022-01-21T05:37:54Z",
+     "host": "172.19.130.68",
+     "source": "suricata",
+     "rule_id": "86601",
+     "level": 3,
+     "description": "Suricata: Alert - ET POLICY GNU/Linux APT User-Agent Outbound likely related to package management",
+     "src_ip": "172.19.130.68",
+     "dest_ip": "91.189.88.142",
+     "log": "/ubuntu/pool/main/o/openssl/openssl_1.1.1-1ubuntu2.1%7e18.04.13_amd64.deb",
+     "truth": "-"
+    }
+   ],
+   "truth_text": "outside every attack phase",
+   "runs": {
+    "investigation": {
+     "report": {
+      "summary": "Incident RM-03",
+      "timeline": [
+       {
+        "time": "05:35",
+        "ref": "AL-127",
+        "event": "Suricata alert for ET POLICY GNU/Linux APT User-Agent Outbound"
+       },
+       {
+        "time": "05:37",
+        "ref": "AL-153",
+        "event": "Suricata alert for ET POLICY GNU/Linux APT User-Agent Outbound"
+       }
+      ],
+      "evidence_for_attack": [
+       {
+        "ref": "AL-127",
+        "statement": "Suricata alert indicating potential APT activity with a User-Agent associated with package management on Ubuntu."
+       },
+       {
+        "ref": "AL-153",
+        "statement": "Suricata alert indicating potential APT activity with a User-Agent associated with package management on Ubuntu."
+       }
+      ],
+      "evidence_for_normal_activity": [
+       {
+        "ref": "LOG-1",
+        "statement": "TCP connection to 91.189.88.142 on port 80, which is a known Ubuntu repository server."
+       },
+       {
+        "ref": "LOG-2",
+        "statement": "TCP connection to 91.189.95.85 on port 80, which is a known server."
+       },
+       {
+        "ref": "LOG-3",
+        "statement": "TCP connection to 91.189.88.142 on port 80, which is a known Ubuntu repository server."
+       },
+       {
+        "ref": "LOG-4",
+        "statement": "TCP connection to 91.189.88.142 on port 80, which is a known Ubuntu repository server."
+       },
+       {
+        "ref": "LOG-5",
+        "statement": "TCP connection to 91.189.91.39 on port 80, which is a known server."
+       },
+       {
+        "ref": "LOG-6",
+        "statement": "TCP connection to 91.189.88.142 on port 80, which is a known Ubuntu repository server."
+       }
+      ],
+      "gaps": [
+       "No authentication events found for the host 172.19.130.68.",
+       "No web requests found for the IP 172.19.130.68.",
+       "Network flows search only showed 8 of 22 for the IP 172.19.130.68.",
+       "No log lines found with the term 'package management' for the host 172.19.130.68."
+      ],
+      "verdict": "uncertain",
+      "confidence": "low",
+      "attack_type": "APT activity possibly related to package management",
+      "recommended_steps": [
+       "Conduct a deeper analysis of the network flows to understand the full extent of the activity.",
+       "Search for additional logs on the host 172.19.130.68 that may indicate user activity or administrative tasks.",
+       "Review the configuration and usage of package management tools on the host to determine if the activity is legitimate.",
+       "Monitor the host for any further suspicious activity."
+      ]
+     },
+     "verification": "verified",
+     "problems": [],
+     "attempts": 2,
+     "steps": [
+      {
+       "tool": "auth_events",
+       "args": {
+        "host": "172.19.130.68"
+       },
+       "result": "empty",
+       "rows": 0,
+       "total": 0,
+       "refs": []
+      },
+      {
+       "tool": "web_requests_by_ip",
+       "args": {
+        "ip": "172.19.130.68"
+       },
+       "result": "empty",
+       "rows": 0,
+       "total": 0,
+       "refs": []
+      },
+      {
+       "tool": "network_flows_by_ip",
+       "args": {
+        "ip": "172.19.130.68"
+       },
+       "result": "found",
+       "rows": 8,
+       "total": 22,
+       "refs": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8"
+       ]
+      },
+      {
+       "tool": "auth_lines_with_ip",
+       "args": {
+        "host": "172.19.130.68",
+        "ip": "172.19.130.68"
+       },
+       "result": "empty",
+       "rows": 0,
+       "total": 0,
+       "refs": []
+      },
+      {
+       "tool": "search_text",
+       "args": {
+        "host": "172.19.130.68",
+        "word": "package management"
+       },
+       "result": "empty",
+       "rows": 0,
+       "total": 0,
+       "refs": []
+      }
+     ],
+     "evidence": {
+      "LOG-1": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-21T05:35:27Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "91.189.88.142",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 905
+      },
+      "LOG-2": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-21T05:35:27Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "91.189.95.85",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 957
+      },
+      "LOG-3": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-21T05:35:27Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "91.189.88.142",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 2615
+      },
+      "LOG-4": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-21T05:35:27Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "91.189.88.142",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 7431
+      },
+      "LOG-5": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-21T05:35:28Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "91.189.91.39",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 638
+      },
+      "LOG-6": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-21T05:35:28Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "91.189.88.142",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 21417
+      },
+      "LOG-7": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-21T05:35:28Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "91.189.91.39",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 6362
+      },
+      "LOG-8": {
+       "tool": "network_flows_by_ip",
+       "ts": "2022-01-21T05:37:54Z",
+       "src_ip": "172.19.130.68",
+       "dest_ip": "91.189.88.142",
+       "dest_port": 80,
+       "proto": "TCP",
+       "bytes": 579
+      }
+     },
+     "model": "foundation-sec",
+     "latency_s": 65.1
+    },
+    "alerts_only": {
+     "report": {
+      "summary": "Incident RM-03",
+      "timeline": [
+       {
+        "time": "05:35",
+        "ref": "AL-127",
+        "event": "First alert: Suricata detects ET POLICY GNU/Linux APT User-Agent Outbound from 172.19.130.68 to 91.189.88.142 for /ubuntu/dists/bionic/InRelease"
+       },
+       {
+        "time": "05:37",
+        "ref": "AL-153",
+        "event": "Last alert: Suricata detects ET POLICY GNU/Linux APT User-Agent Outbound from 172.19.130.68 to 91.189.88.142 for /ubuntu/pool/main/o/openssl/openssl_1.1.1-1ubuntu2.1%7e18.04.13_amd64.deb"
+       }
+      ],
+      "evidence_for_attack": [
+       {
+        "ref": "AL-127",
+        "statement": "Suricata detected a potential APT User-Agent Outbound activity, which is often associated with package management on a GNU/Linux system."
+       },
+       {
+        "ref": "AL-153",
+        "statement": "Suricata detected another potential APT User-Agent Outbound activity, indicating continued package management activity."
+       }
+      ],
+      "evidence_for_normal_activity": [],
+      "gaps": [
+       "No direct evidence of user activity or administrative tasks associated with the source IP 172.19.130.68.",
+       "No search conducted for previous or subsequent activities on the same host or to the same destinations.",
+       "No information on the user account or credentials used for the activity."
+      ],
+      "verdict": "malicious",
+      "confidence": "medium",
+      "attack_type": "APT-related package management activity",
+      "recommended_steps": [
+       "Conduct a thorough investigation of the host 172.19.130.68 for any signs of compromise or unauthorized changes.",
+       "Review system logs on 172.19.130.68 for any unusual or unauthorized user activity.",
+       "Check the integrity of the packages downloaded and verify if they match the expected versions.",
+       "Monitor network traffic to and from 172.19.130.68 for any further suspicious activities."
+      ]
+     },
+     "verification": "verified",
+     "problems": [],
+     "attempts": 1,
+     "steps": [],
+     "evidence": {},
+     "model": "foundation-sec",
+     "latency_s": 16.3
+    }
+   }
+  }
+ ]
+}
