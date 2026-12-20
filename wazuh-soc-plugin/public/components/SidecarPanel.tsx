@@ -12,11 +12,14 @@ import {
   EuiLoadingSpinner,
   EuiPanel,
   EuiSpacer,
+  EuiTab,
+  EuiTabs,
   EuiText,
   EuiTitle,
 } from '@elastic/eui';
 import type { CoreStart } from '../../../src/core/public';
 import type {
+  AlertItem,
   AnalystDecision,
   Incident,
   IncidentsSummary,
@@ -27,6 +30,7 @@ import {
   severityMeta,
   verdictMeta,
 } from '../utils/formatters';
+import { IncidentChatBox } from './IncidentChatBox';
 
 interface SidecarPanelProps {
   core: CoreStart;
@@ -39,6 +43,8 @@ interface ApiListResponse {
   incidents: Incident[];
 }
 
+type SidecarInnerTab = 'summary' | 'alerts' | 'chat';
+
 export const SidecarPanel: React.FC<SidecarPanelProps> = ({
   core,
   onClose,
@@ -49,7 +55,9 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
   const [summary, setSummary] = useState<IncidentsSummary | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [innerTab, setInnerTab] = useState<SidecarInnerTab>('summary');
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [alertsByInc, setAlertsByInc] = useState<Record<string, AlertItem[]>>({});
 
   const loadIncidents = useCallback(async () => {
     setLoading(true);
@@ -75,6 +83,20 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
     void loadIncidents();
   }, [loadIncidents]);
 
+  useEffect(() => {
+    if (!expandedId || innerTab !== 'alerts' || alertsByInc[expandedId]) {
+      return;
+    }
+    void core.http
+      .get<{ alerts: AlertItem[] }>(
+        `/api/soc_investigations/incidents/${encodeURIComponent(expandedId)}/alerts`,
+      )
+      .then((res) => {
+        setAlertsByInc((prev) => ({ ...prev, [expandedId]: res.alerts || [] }));
+      })
+      .catch(() => {});
+  }, [core.http, expandedId, innerTab, alertsByInc]);
+
   const sendFeedback = useCallback(
     async (id: string, decision: AnalystDecision) => {
       setSubmittingId(id);
@@ -82,9 +104,10 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
         const res = await core.http.post<{
           incident: Incident;
           summary: IncidentsSummary;
-        }>(`/api/soc_investigations/incidents/${encodeURIComponent(id)}/feedback`, {
-          body: JSON.stringify({ decision }),
-        });
+        }>(
+          `/api/soc_investigations/incidents/${encodeURIComponent(id)}/feedback`,
+          { body: JSON.stringify({ decision }) },
+        );
         setIncidents((prev) =>
           prev.map((inc) => (inc.id === id ? res.incident : inc)),
         );
@@ -103,15 +126,18 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
   return (
     <div
       style={{
-        display: 'flex',
-        flexDirection: 'column',
+        display: 'block',
         height: '100%',
-        padding: '16px',
+        padding: '16px 18px 24px 22px',
         boxSizing: 'border-box',
         overflowY: 'auto',
       }}
     >
-      <EuiFlexGroup alignItems="center" justifyContent="spaceBetween" responsive={false}>
+      <EuiFlexGroup
+        alignItems="center"
+        justifyContent="spaceBetween"
+        responsive={false}
+      >
         <EuiFlexItem grow={true}>
           <EuiFlexGroup alignItems="center" gutterSize="s" responsive={false}>
             <EuiFlexItem grow={false}>
@@ -124,7 +150,7 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
             </EuiFlexItem>
             <EuiFlexItem grow={false}>
               <EuiBadge color={mode === 'proxy' ? 'success' : 'accent'}>
-                {mode === 'proxy' ? 'Canlı Backend' : 'Demo Modu'}
+                {mode === 'proxy' ? 'Canlı' : 'Demo'}
               </EuiBadge>
             </EuiFlexItem>
           </EuiFlexGroup>
@@ -151,10 +177,14 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
 
       <EuiSpacer size="xs" />
 
-      <EuiFlexGroup alignItems="center" justifyContent="spaceBetween" responsive={false}>
+      <EuiFlexGroup
+        alignItems="center"
+        justifyContent="spaceBetween"
+        responsive={false}
+      >
         <EuiFlexItem grow={true}>
           <EuiText size="xs" color="subdued">
-            <p>Otomatik alarm gruplama ve kanıtlı agent incelemesi</p>
+            <p>Hızlı TP/FP analizi, alarmlar ve AI sohbet</p>
           </EuiText>
         </EuiFlexItem>
         <EuiFlexItem grow={false}>
@@ -167,7 +197,7 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
               onClose();
             }}
           >
-            Tam Ekranı Aç
+            Tam Ekran
           </EuiButtonEmpty>
         </EuiFlexItem>
       </EuiFlexGroup>
@@ -176,8 +206,12 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
 
       {summary && (
         <React.Fragment>
-          <EuiPanel paddingSize="s" color="subdued" hasShadow={false}>
-            <EuiFlexGroup gutterSize="s" responsive={false} justifyContent="spaceBetween">
+          <EuiPanel paddingSize="s" color="subdued" hasShadow={false} grow={false}>
+            <EuiFlexGroup
+              gutterSize="s"
+              responsive={false}
+              justifyContent="spaceBetween"
+            >
               <EuiFlexItem>
                 <EuiText size="xs" color="subdued">
                   <div>Ham Alarm</div>
@@ -196,20 +230,10 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
               </EuiFlexItem>
               <EuiFlexItem>
                 <EuiText size="xs" color="subdued">
-                  <div>Gürültü Azaltma</div>
+                  <div>Azaltma</div>
                 </EuiText>
                 <EuiTitle size="xs">
                   <span>%{summary.noiseReductionPct}</span>
-                </EuiTitle>
-              </EuiFlexItem>
-              <EuiFlexItem>
-                <EuiText size="xs" color="subdued">
-                  <div>Kanıt</div>
-                </EuiText>
-                <EuiTitle size="xs">
-                  <span>
-                    {summary.verifiedEvidenceCount}/{summary.totalEvidenceCount}
-                  </span>
                 </EuiTitle>
               </EuiFlexItem>
             </EuiFlexGroup>
@@ -238,6 +262,7 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
           const ver = verdictMeta(inc.verdict);
           const dec = decisionMeta(inc.analystDecision);
           const isBusy = submittingId === inc.id;
+          const incAlerts = alertsByInc[inc.id] || [];
 
           return (
             <React.Fragment key={inc.id}>
@@ -245,6 +270,7 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
                 paddingSize="s"
                 hasBorder={true}
                 hasShadow={false}
+                grow={false}
                 style={{
                   borderLeft:
                     inc.severity === 'critical'
@@ -258,13 +284,15 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
                   role="button"
                   tabIndex={0}
                   style={{ cursor: 'pointer' }}
-                  onClick={() =>
-                    setExpandedId(isExpanded ? null : inc.id)
-                  }
+                  onClick={() => {
+                    setExpandedId(isExpanded ? null : inc.id);
+                    setInnerTab('summary');
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       setExpandedId(isExpanded ? null : inc.id);
+                      setInnerTab('summary');
                     }
                   }}
                 >
@@ -282,7 +310,7 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
                     </EuiFlexItem>
                     <EuiFlexItem grow={true}>
                       <EuiText size="xs" color="subdued">
-                        <strong>{inc.id}</strong> · {inc.rawAlertCount} → 1 alarm
+                        <strong>{inc.id}</strong> · {inc.rawAlertCount} alarm
                       </EuiText>
                     </EuiFlexItem>
                     <EuiFlexItem grow={false}>
@@ -312,121 +340,130 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
 
                 {isExpanded && (
                   <React.Fragment>
-                    <EuiHorizontalRule margin="s" />
-                    <EuiText size="xs">
-                      <p>{inc.summary}</p>
-                    </EuiText>
-
                     <EuiSpacer size="s" />
-                    <EuiText size="xs" color="subdued">
-                      <strong>Hedef:</strong> {inc.host} · <strong>Kaynak IP:</strong>{' '}
-                      {inc.sourceIp} · <strong>Kaynaklar:</strong>{' '}
-                      {inc.sources.join(' + ')}
-                    </EuiText>
-
-                    <EuiSpacer size="s" />
-                    <EuiText size="xs">
-                      <strong>3-Agent Araştırma İzlemesi</strong>
-                    </EuiText>
-                    <EuiSpacer size="xs" />
-                    {inc.agentTrace.map((step, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          padding: '6px 8px',
-                          marginBottom: '6px',
-                          borderRadius: '4px',
-                          backgroundColor: '#F5F7FA',
-                          borderLeft: '2px solid #0077CC',
-                        }}
+                    <EuiTabs size="s">
+                      <EuiTab
+                        isSelected={innerTab === 'summary'}
+                        onClick={() => setInnerTab('summary')}
                       >
+                        Özet
+                      </EuiTab>
+                      <EuiTab
+                        isSelected={innerTab === 'alerts'}
+                        onClick={() => setInnerTab('alerts')}
+                      >
+                        Alarmlar ({inc.rawAlertCount})
+                      </EuiTab>
+                      <EuiTab
+                        isSelected={innerTab === 'chat'}
+                        onClick={() => setInnerTab('chat')}
+                      >
+                        AI Sohbet
+                      </EuiTab>
+                    </EuiTabs>
+
+                    <EuiSpacer size="s" />
+
+                    {innerTab === 'summary' && (
+                      <div>
                         <EuiText size="xs">
-                          <strong>
-                            {idx + 1}. {step.agent}
-                          </strong>{' '}
-                          <span style={{ color: '#69707D' }}>
-                            ({step.durationMs} ms)
-                          </span>
-                          <div>{step.finding}</div>
+                          <p>{inc.summary}</p>
                         </EuiText>
-                      </div>
-                    ))}
-
-                    <EuiSpacer size="xs" />
-                    <EuiText size="xs">
-                      <strong>Doğrulanmış Kanıtlar ({inc.evidence.length})</strong>
-                    </EuiText>
-                    <EuiSpacer size="xs" />
-                    {inc.evidence.map((ev) => (
-                      <div
-                        key={ev.id}
-                        style={{
-                          padding: '4px 6px',
-                          marginBottom: '4px',
-                          fontSize: '11px',
-                          border: '1px solid #E3E7EE',
-                          borderRadius: '4px',
-                        }}
-                      >
-                        <EuiFlexGroup
-                          alignItems="center"
-                          justifyContent="spaceBetween"
-                          gutterSize="xs"
-                          responsive={false}
-                        >
-                          <EuiFlexItem grow={false}>
-                            <EuiBadge color="hollow">{ev.source}</EuiBadge>
-                          </EuiFlexItem>
-                          <EuiFlexItem grow={true}>
-                            <span style={{ color: '#69707D' }}>
-                              {ev.docId} · {formatShortTime(ev.timestamp)}
-                            </span>
-                          </EuiFlexItem>
-                          <EuiFlexItem grow={false}>
-                            <EuiIcon
-                              type="checkInCircleFilled"
-                              color="success"
+                        <EuiSpacer size="xs" />
+                        <EuiText size="xs" color="subdued">
+                          <strong>Hedef:</strong> {inc.host} ·{' '}
+                          <strong>IP:</strong> {inc.sourceIp}
+                        </EuiText>
+                        <EuiSpacer size="s" />
+                        <EuiFlexGroup gutterSize="xs" responsive={false}>
+                          <EuiFlexItem>
+                            <EuiButton
                               size="s"
-                            />
+                              color="danger"
+                              fill={inc.analystDecision === 'true_positive'}
+                              isLoading={isBusy}
+                              fullWidth={true}
+                              iconType="alert"
+                              onClick={() =>
+                                void sendFeedback(inc.id, 'true_positive')
+                              }
+                            >
+                              TP Onayla
+                            </EuiButton>
+                          </EuiFlexItem>
+                          <EuiFlexItem>
+                            <EuiButton
+                              size="s"
+                              color="success"
+                              fill={inc.analystDecision === 'false_positive'}
+                              isLoading={isBusy}
+                              fullWidth={true}
+                              iconType="checkInCircleFilled"
+                              onClick={() =>
+                                void sendFeedback(inc.id, 'false_positive')
+                              }
+                            >
+                              FP İşaretle
+                            </EuiButton>
                           </EuiFlexItem>
                         </EuiFlexGroup>
-                        <div style={{ marginTop: '2px' }}>{ev.summary}</div>
                       </div>
-                    ))}
+                    )}
 
-                    <EuiSpacer size="s" />
-                    <EuiFlexGroup gutterSize="xs" responsive={false}>
-                      <EuiFlexItem>
-                        <EuiButton
-                          size="s"
-                          color="danger"
-                          fill={inc.analystDecision === 'true_positive'}
-                          isLoading={isBusy}
-                          fullWidth={true}
-                          iconType="alert"
-                          onClick={() =>
-                            void sendFeedback(inc.id, 'true_positive')
-                          }
-                        >
-                          TP Onayla
-                        </EuiButton>
-                      </EuiFlexItem>
-                      <EuiFlexItem>
-                        <EuiButton
-                          size="s"
-                          color="success"
-                          fill={inc.analystDecision === 'false_positive'}
-                          isLoading={isBusy}
-                          fullWidth={true}
-                          iconType="checkInCircleFilled"
-                          onClick={() =>
-                            void sendFeedback(inc.id, 'false_positive')
-                          }
-                        >
-                          FP İşaretle
-                        </EuiButton>
-                      </EuiFlexItem>
-                    </EuiFlexGroup>
+                    {innerTab === 'alerts' && (
+                      <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
+                        {incAlerts.length === 0 ? (
+                          <EuiLoadingSpinner size="m" />
+                        ) : (
+                          incAlerts.slice(0, 20).map((a) => (
+                            <div
+                              key={a.alertId}
+                              style={{
+                                padding: '6px',
+                                marginBottom: '4px',
+                                fontSize: '11px',
+                                border: '1px solid #E3E7EE',
+                                borderRadius: '4px',
+                              }}
+                            >
+                              <EuiFlexGroup
+                                justifyContent="spaceBetween"
+                                gutterSize="xs"
+                                responsive={false}
+                              >
+                                <EuiFlexItem grow={false}>
+                                  <EuiBadge color="hollow">{a.source}</EuiBadge>
+                                </EuiFlexItem>
+                                <EuiFlexItem grow={true}>
+                                  <strong>{a.title}</strong>
+                                </EuiFlexItem>
+                                <EuiFlexItem grow={false}>
+                                  <span>{formatShortTime(a.timestamp)}</span>
+                                </EuiFlexItem>
+                              </EuiFlexGroup>
+                              <div
+                                style={{
+                                  marginTop: '3px',
+                                  fontFamily: 'monospace',
+                                  color: '#535966',
+                                  wordBreak: 'break-all',
+                                }}
+                              >
+                                {a.original}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {innerTab === 'chat' && (
+                      <IncidentChatBox
+                        core={core}
+                        incident={inc}
+                        compact={true}
+                      />
+                    )}
                   </React.Fragment>
                 )}
               </EuiPanel>

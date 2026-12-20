@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  EuiAccordion,
   EuiBadge,
   EuiButton,
   EuiCallOut,
   EuiDescriptionList,
+  EuiFieldSearch,
   EuiFlexGroup,
   EuiFlexItem,
   EuiHorizontalRule,
   EuiIcon,
   EuiLoadingSpinner,
-  EuiPageTemplate,
   EuiPanel,
   EuiSpacer,
   EuiStat,
@@ -20,6 +21,7 @@ import {
 } from '@elastic/eui';
 import type { CoreStart } from '../../../src/core/public';
 import type {
+  AlertItem,
   AnalystDecision,
   Incident,
   IncidentsSummary,
@@ -31,12 +33,14 @@ import {
   severityMeta,
   verdictMeta,
 } from '../utils/formatters';
+import { IncidentChatBox } from './IncidentChatBox';
 
 interface InvestigationsAppProps {
   core: CoreStart;
 }
 
 type FilterTab = 'all' | 'tp' | 'fp' | 'pending';
+type DetailTab = 'overview' | 'alerts' | 'chat';
 
 interface ApiListResponse {
   mode: string;
@@ -54,7 +58,13 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [detailTab, setDetailTab] = useState<DetailTab>('overview');
   const [submitting, setSubmitting] = useState(false);
+
+  const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [alertSearch, setAlertSearch] = useState('');
+  const [alertSourceFilter, setAlertSourceFilter] = useState<'ALL' | 'Wazuh' | 'Suricata'>('ALL');
 
   const loadIncidents = useCallback(async () => {
     setLoading(true);
@@ -115,6 +125,55 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
     );
   }, [filteredIncidents, selectedId]);
 
+  useEffect(() => {
+    if (!selectedIncident) {
+      setAlerts([]);
+      return;
+    }
+    let cancelled = false;
+    setAlertsLoading(true);
+    void core.http
+      .get<{ alerts: AlertItem[] }>(
+        `/api/soc_investigations/incidents/${encodeURIComponent(selectedIncident.id)}/alerts`,
+      )
+      .then((res) => {
+        if (!cancelled) {
+          setAlerts(res.alerts || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAlerts([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAlertsLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [core.http, selectedIncident?.id]);
+
+  const filteredAlerts = useMemo(() => {
+    const q = alertSearch.trim().toLowerCase();
+    return alerts.filter((a) => {
+      if (alertSourceFilter !== 'ALL' && a.source !== alertSourceFilter) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return (
+        a.title.toLowerCase().includes(q) ||
+        a.original.toLowerCase().includes(q) ||
+        a.alertId.toLowerCase().includes(q) ||
+        (a.user || '').toLowerCase().includes(q)
+      );
+    });
+  }, [alerts, alertSearch, alertSourceFilter]);
+
   const handleFeedback = useCallback(
     async (id: string, decision: AnalystDecision) => {
       setSubmitting(true);
@@ -148,12 +207,28 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
   }, [core.http.basePath]);
 
   return (
-    <EuiPageTemplate restrictWidth={false}>
-      <EuiPageTemplate.Header
-        pageTitle={
+    <div
+      style={{
+        padding: '20px 24px 36px 24px',
+        maxWidth: '1560px',
+        margin: '0 auto',
+      }}
+    >
+      <EuiFlexGroup
+        alignItems="center"
+        justifyContent="spaceBetween"
+        wrap={true}
+        gutterSize="m"
+      >
+        <EuiFlexItem grow={true}>
           <EuiFlexGroup alignItems="center" gutterSize="m" responsive={false}>
             <EuiFlexItem grow={false}>
-              <span>SOC Agentic Investigations</span>
+              <EuiIcon type="inspect" size="xl" color="primary" />
+            </EuiFlexItem>
+            <EuiFlexItem grow={false}>
+              <EuiTitle size="l">
+                <h1>SOC Investigations</h1>
+              </EuiTitle>
             </EuiFlexItem>
             <EuiFlexItem grow={false}>
               <EuiBadge color={mode === 'proxy' ? 'success' : 'accent'}>
@@ -163,21 +238,29 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
               </EuiBadge>
             </EuiFlexItem>
           </EuiFlexGroup>
-        }
-        description="Wazuh ve Suricata alarmlarını gruplar, 3-agent araştırma akışıyla kanıtları doğrular ve analist kararını Wazuh Case Management ile ilişkilendirir."
-        rightSideItems={[
+          <EuiSpacer size="xs" />
+          <EuiText size="s" color="subdued">
+            <p>
+              İlişkili Wazuh ve Suricata alarmlarını tek olayda toplar, TP/FP
+              önceliklendirmesi yapar, tek tek alarmları ve AI asistan sohbetini
+              aynı ekranda sunar.
+            </p>
+          </EuiText>
+        </EuiFlexItem>
+        <EuiFlexItem grow={false}>
           <EuiButton
-            key="refresh"
             iconType="refresh"
             onClick={() => void loadIncidents()}
             isLoading={loading}
           >
             Yenile
-          </EuiButton>,
-        ]}
-      />
+          </EuiButton>
+        </EuiFlexItem>
+      </EuiFlexGroup>
 
-      <EuiPageTemplate.Section>
+      <EuiHorizontalRule margin="m" />
+
+      <div>
         {error && (
           <React.Fragment>
             <EuiCallOut title="Bağlantı Uyarısı" color="danger" iconType="alert">
@@ -221,7 +304,7 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                 <EuiPanel paddingSize="m">
                   <EuiStat
                     title={`${summary.verifiedEvidenceCount}/${summary.totalEvidenceCount}`}
-                    description="Otomatik Doğrulanan Kanıt"
+                    description="Doğrulanan Kanıt"
                     titleColor="accent"
                   />
                 </EuiPanel>
@@ -254,7 +337,7 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
             isSelected={activeTab === 'pending'}
             onClick={() => setActiveTab('pending')}
           >
-            İnceleniyor ({summary ? summary.pendingCount : 0})
+            Karar Bekleyen ({summary ? summary.pendingCount : 0})
           </EuiTab>
         </EuiTabs>
 
@@ -319,7 +402,7 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
 
                         <EuiText size="xs" color="subdued">
                           <div>
-                            <strong>{inc.rawAlertCount} → 1</strong> alarm ·{' '}
+                            <strong>{inc.rawAlertCount} alarm</strong> ·{' '}
                             {inc.host} · {inc.sourceIp}
                           </div>
                         </EuiText>
@@ -348,7 +431,7 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
               )}
             </EuiFlexItem>
 
-            <EuiFlexItem grow={7} style={{ minWidth: '400px' }}>
+            <EuiFlexItem grow={7} style={{ minWidth: '420px' }}>
               {selectedIncident && (
                 <EuiPanel paddingSize="l" hasBorder={true}>
                   <EuiFlexGroup
@@ -358,8 +441,9 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                   >
                     <EuiFlexItem grow={true}>
                       <EuiText size="xs" color="subdued">
-                        <strong>{selectedIncident.id}</strong> · Anchor Finding:{' '}
-                        <code>{selectedIncident.anchorFindingId}</code>
+                        <strong>{selectedIncident.id}</strong> · Hedef:{' '}
+                        <code>{selectedIncident.host}</code> · Kaynak IP:{' '}
+                        <code>{selectedIncident.sourceIp}</code>
                       </EuiText>
                       <EuiSpacer size="xs" />
                       <EuiTitle size="m">
@@ -389,172 +473,7 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                     </EuiFlexItem>
                   </EuiFlexGroup>
 
-                  <EuiSpacer size="s" />
-
-                  <EuiText size="s">
-                    <p>{selectedIncident.summary}</p>
-                  </EuiText>
-
-                  <EuiSpacer size="s" />
-
-                  <EuiFlexGroup gutterSize="xs" wrap={true} responsive={false}>
-                    <EuiFlexItem grow={false}>
-                      <EuiBadge color="primary">
-                        Gruplama: {selectedIncident.rawAlertCount} → 1
-                      </EuiBadge>
-                    </EuiFlexItem>
-                    {selectedIncident.sources.map((src) => (
-                      <EuiFlexItem key={src} grow={false}>
-                        <EuiBadge color="hollow">{src}</EuiBadge>
-                      </EuiFlexItem>
-                    ))}
-                    {selectedIncident.mitreTechniques.map((tech) => (
-                      <EuiFlexItem key={tech} grow={false}>
-                        <EuiBadge color="accent">MITRE {tech}</EuiBadge>
-                      </EuiFlexItem>
-                    ))}
-                  </EuiFlexGroup>
-
                   <EuiSpacer size="m" />
-
-                  <EuiDescriptionList
-                    type="inline"
-                    compressed={true}
-                    columnWidths={[1, 2]}
-                    listItems={[
-                      {
-                        title: 'Hedef Host',
-                        description: selectedIncident.host,
-                      },
-                      {
-                        title: 'Kaynak IP',
-                        description: selectedIncident.sourceIp,
-                      },
-                      {
-                        title: 'Zaman Aralığı',
-                        description: `${formatDateTime(selectedIncident.firstSeen)} → ${formatDateTime(selectedIncident.lastSeen)}`,
-                      },
-                      {
-                        title: 'Gruplama Yöntemi',
-                        description: selectedIncident.groupingMethod,
-                      },
-                      {
-                        title: 'Wazuh Case Durumu',
-                        description: caseStatusLabel(
-                          selectedIncident.caseStatus,
-                        ),
-                      },
-                    ]}
-                  />
-
-                  <EuiHorizontalRule margin="l" />
-
-                  <EuiTitle size="s">
-                    <h3>Agentic Investigation İzlemesi (3 Agent)</h3>
-                  </EuiTitle>
-                  <EuiSpacer size="s" />
-
-                  {selectedIncident.agentTrace.map((step, index) => (
-                    <React.Fragment key={index}>
-                      <EuiPanel
-                        paddingSize="s"
-                        color="subdued"
-                        hasShadow={false}
-                        style={{ borderLeft: '3px solid #0077CC' }}
-                      >
-                        <EuiFlexGroup
-                          alignItems="center"
-                          justifyContent="spaceBetween"
-                          responsive={false}
-                        >
-                          <EuiFlexItem grow={true}>
-                            <EuiText size="s">
-                              <strong>
-                                {index + 1}. {step.agent}
-                              </strong>{' '}
-                              <EuiBadge color="hollow">{step.role}</EuiBadge>
-                            </EuiText>
-                          </EuiFlexItem>
-                          <EuiFlexItem grow={false}>
-                            <EuiText size="xs" color="subdued">
-                              <span>{step.durationMs} ms</span>
-                            </EuiText>
-                          </EuiFlexItem>
-                        </EuiFlexGroup>
-                        <EuiSpacer size="xs" />
-                        <EuiText size="xs" color="subdued">
-                          <code>{step.tool}</code>
-                        </EuiText>
-                        <EuiSpacer size="xs" />
-                        <EuiText size="s">
-                          <p>{step.finding}</p>
-                        </EuiText>
-                      </EuiPanel>
-                      <EuiSpacer size="s" />
-                    </React.Fragment>
-                  ))}
-
-                  <EuiHorizontalRule margin="l" />
-
-                  <EuiTitle size="s">
-                    <h3>
-                      Doğrulanmış Kanıtlar ({selectedIncident.evidence.length})
-                    </h3>
-                  </EuiTitle>
-                  <EuiSpacer size="s" />
-
-                  {selectedIncident.evidence.map((ev) => (
-                    <React.Fragment key={ev.id}>
-                      <EuiPanel paddingSize="s" hasBorder={true} hasShadow={false}>
-                        <EuiFlexGroup
-                          alignItems="center"
-                          justifyContent="spaceBetween"
-                          gutterSize="s"
-                          responsive={false}
-                        >
-                          <EuiFlexItem grow={false}>
-                            <EuiBadge color="hollow">{ev.source}</EuiBadge>
-                          </EuiFlexItem>
-                          <EuiFlexItem grow={true}>
-                            <EuiText size="xs" color="subdued">
-                              <code>{ev.sourceIndex}</code> ·{' '}
-                              <code>{ev.docId}</code>
-                            </EuiText>
-                          </EuiFlexItem>
-                          <EuiFlexItem grow={false}>
-                            <EuiFlexGroup
-                              alignItems="center"
-                              gutterSize="xs"
-                              responsive={false}
-                            >
-                              <EuiFlexItem grow={false}>
-                                <EuiIcon
-                                  type="checkInCircleFilled"
-                                  color="success"
-                                  size="s"
-                                />
-                              </EuiFlexItem>
-                              <EuiFlexItem grow={false}>
-                                <EuiText size="xs" color="success">
-                                  <span>Doğrulandı</span>
-                                </EuiText>
-                              </EuiFlexItem>
-                            </EuiFlexGroup>
-                          </EuiFlexItem>
-                        </EuiFlexGroup>
-                        <EuiSpacer size="xs" />
-                        <EuiText size="s">
-                          <div>{ev.summary}</div>
-                        </EuiText>
-                        <EuiText size="xs" color="subdued">
-                          <div>{formatDateTime(ev.timestamp)}</div>
-                        </EuiText>
-                      </EuiPanel>
-                      <EuiSpacer size="xs" />
-                    </React.Fragment>
-                  ))}
-
-                  <EuiHorizontalRule margin="l" />
 
                   <EuiFlexGroup
                     alignItems="center"
@@ -566,6 +485,7 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                       <EuiFlexGroup gutterSize="s" responsive={false}>
                         <EuiFlexItem grow={false}>
                           <EuiButton
+                            size="s"
                             color="danger"
                             fill={
                               selectedIncident.analystDecision ===
@@ -585,6 +505,7 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                         </EuiFlexItem>
                         <EuiFlexItem grow={false}>
                           <EuiButton
+                            size="s"
                             color="success"
                             fill={
                               selectedIncident.analystDecision ===
@@ -605,21 +526,346 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                       </EuiFlexGroup>
                     </EuiFlexItem>
                     <EuiFlexItem grow={false}>
-                      <EuiButton
-                        iconType="popout"
-                        iconSide="right"
-                        onClick={openCasesPage}
-                      >
-                        Wazuh Cases&apos;te Gör
-                      </EuiButton>
+                      <EuiFlexGroup gutterSize="s" responsive={false}>
+                        <EuiFlexItem grow={false}>
+                          <EuiButton
+                            size="s"
+                            color="primary"
+                            fill={detailTab === 'chat'}
+                            iconType="inspect"
+                            onClick={() => setDetailTab('chat')}
+                          >
+                            AI&apos;ya Sor
+                          </EuiButton>
+                        </EuiFlexItem>
+                        <EuiFlexItem grow={false}>
+                          <EuiButton
+                            size="s"
+                            iconType="popout"
+                            iconSide="right"
+                            onClick={openCasesPage}
+                          >
+                            Wazuh Cases&apos;te Gör
+                          </EuiButton>
+                        </EuiFlexItem>
+                      </EuiFlexGroup>
                     </EuiFlexItem>
                   </EuiFlexGroup>
+
+                  <EuiSpacer size="m" />
+
+                  <EuiTabs>
+                    <EuiTab
+                      isSelected={detailTab === 'overview'}
+                      onClick={() => setDetailTab('overview')}
+                    >
+                      Özet &amp; Kanıtlar
+                    </EuiTab>
+                    <EuiTab
+                      isSelected={detailTab === 'alerts'}
+                      onClick={() => setDetailTab('alerts')}
+                    >
+                      Alarmlar ({alerts.length || selectedIncident.rawAlertCount})
+                    </EuiTab>
+                    <EuiTab
+                      isSelected={detailTab === 'chat'}
+                      onClick={() => setDetailTab('chat')}
+                    >
+                      AI Sohbet
+                    </EuiTab>
+                  </EuiTabs>
+
+                  <EuiSpacer size="m" />
+
+                  {detailTab === 'overview' && (
+                    <div>
+                      <EuiCallOut
+                        title={
+                          selectedIncident.verdict === 'likely_true_positive'
+                            ? `AI Değerlendirmesi: Gerçek Saldırı İhtimali Yüksek (%${Math.round(selectedIncident.confidence * 100)})`
+                            : selectedIncident.verdict === 'likely_false_positive'
+                              ? `AI Değerlendirmesi: Yanlış Alarm (False Positive) İhtimali Yüksek (%${Math.round(selectedIncident.confidence * 100)})`
+                              : 'AI Değerlendirmesi: Analist İncelemesi Önerilir'
+                        }
+                        color={
+                          selectedIncident.verdict === 'likely_true_positive'
+                            ? 'danger'
+                            : selectedIncident.verdict === 'likely_false_positive'
+                              ? 'success'
+                              : 'warning'
+                        }
+                        iconType={
+                          selectedIncident.verdict === 'likely_false_positive'
+                            ? 'checkInCircleFilled'
+                            : 'alert'
+                        }
+                      >
+                        <p>{selectedIncident.summary}</p>
+                      </EuiCallOut>
+
+                      <EuiSpacer size="m" />
+
+                      <EuiFlexGroup gutterSize="xs" wrap={true} responsive={false}>
+                        <EuiFlexItem grow={false}>
+                          <EuiBadge color="primary">
+                            {selectedIncident.rawAlertCount} alarm → 1 incident
+                          </EuiBadge>
+                        </EuiFlexItem>
+                        {selectedIncident.sources.map((src) => (
+                          <EuiFlexItem key={src} grow={false}>
+                            <EuiBadge color="hollow">{src}</EuiBadge>
+                          </EuiFlexItem>
+                        ))}
+                        {selectedIncident.mitreTechniques.map((tech) => (
+                          <EuiFlexItem key={tech} grow={false}>
+                            <EuiBadge color="accent">MITRE {tech}</EuiBadge>
+                          </EuiFlexItem>
+                        ))}
+                      </EuiFlexGroup>
+
+                      <EuiSpacer size="m" />
+
+                      <EuiDescriptionList
+                        type="inline"
+                        compressed={true}
+                        columnWidths={[1, 2]}
+                        listItems={[
+                          {
+                            title: 'Zaman Aralığı',
+                            description: `${formatDateTime(selectedIncident.firstSeen)} → ${formatDateTime(selectedIncident.lastSeen)}`,
+                          },
+                          {
+                            title: 'Wazuh Case Durumu',
+                            description: caseStatusLabel(
+                              selectedIncident.caseStatus,
+                            ),
+                          },
+                          {
+                            title: 'Anchor Finding',
+                            description: selectedIncident.anchorFindingId,
+                          },
+                        ]}
+                      />
+
+                      <EuiHorizontalRule margin="l" />
+
+                      <EuiTitle size="s">
+                        <h3>
+                          Öne Çıkan Doğrulanmış Kanıtlar (
+                          {selectedIncident.evidence.length})
+                        </h3>
+                      </EuiTitle>
+                      <EuiSpacer size="s" />
+
+                      {selectedIncident.evidence.map((ev) => (
+                        <React.Fragment key={ev.id}>
+                          <EuiPanel
+                            paddingSize="s"
+                            hasBorder={true}
+                            hasShadow={false}
+                          >
+                            <EuiFlexGroup
+                              alignItems="center"
+                              justifyContent="spaceBetween"
+                              gutterSize="s"
+                              responsive={false}
+                            >
+                              <EuiFlexItem grow={false}>
+                                <EuiBadge color="hollow">{ev.source}</EuiBadge>
+                              </EuiFlexItem>
+                              <EuiFlexItem grow={true}>
+                                <EuiText size="xs" color="subdued">
+                                  <code>{ev.docId}</code> ·{' '}
+                                  {formatDateTime(ev.timestamp)}
+                                </EuiText>
+                              </EuiFlexItem>
+                              <EuiFlexItem grow={false}>
+                                <EuiIcon
+                                  type="checkInCircleFilled"
+                                  color="success"
+                                  size="s"
+                                />
+                              </EuiFlexItem>
+                            </EuiFlexGroup>
+                            <EuiSpacer size="xs" />
+                            <EuiText size="s">
+                              <div>{ev.summary}</div>
+                            </EuiText>
+                          </EuiPanel>
+                          <EuiSpacer size="xs" />
+                        </React.Fragment>
+                      ))}
+
+                      <EuiSpacer size="m" />
+
+                      <EuiAccordion
+                        id={`trace-${selectedIncident.id}`}
+                        buttonContent={
+                          <EuiText size="xs" color="subdued">
+                            <strong>
+                              Arka Plan Araştırma Süreci (
+                              {selectedIncident.agentTrace.length} adım — isteğe
+                              bağlı teknik detay)
+                            </strong>
+                          </EuiText>
+                        }
+                        paddingSize="s"
+                      >
+                        {selectedIncident.agentTrace.map((step, index) => (
+                          <div
+                            key={index}
+                            style={{
+                              padding: '8px',
+                              marginBottom: '6px',
+                              borderRadius: '4px',
+                              backgroundColor: '#F5F7FA',
+                              borderLeft: '3px solid #0077CC',
+                            }}
+                          >
+                            <EuiText size="xs">
+                              <strong>
+                                {index + 1}. {step.agent}
+                              </strong>{' '}
+                              ({step.durationMs} ms) — <code>{step.tool}</code>
+                              <div style={{ marginTop: '2px' }}>
+                                {step.finding}
+                              </div>
+                            </EuiText>
+                          </div>
+                        ))}
+                      </EuiAccordion>
+                    </div>
+                  )}
+
+                  {detailTab === 'alerts' && (
+                    <div>
+                      <EuiFlexGroup
+                        gutterSize="s"
+                        alignItems="center"
+                        responsive={false}
+                      >
+                        <EuiFlexItem grow={true}>
+                          <EuiFieldSearch
+                            fullWidth={true}
+                            compressed={true}
+                            placeholder="Alarmlarda ara (kural, log, kullanıcı, docId)..."
+                            value={alertSearch}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                              setAlertSearch(e.target.value)
+                            }
+                          />
+                        </EuiFlexItem>
+                        <EuiFlexItem grow={false}>
+                          <EuiFlexGroup gutterSize="xs" responsive={false}>
+                            {(['ALL', 'Wazuh', 'Suricata'] as const).map(
+                              (src) => (
+                                <EuiFlexItem key={src} grow={false}>
+                                  <EuiButton
+                                    size="s"
+                                    fill={alertSourceFilter === src}
+                                    onClick={() => setAlertSourceFilter(src)}
+                                  >
+                                    {src === 'ALL' ? 'Tümü' : src}
+                                  </EuiButton>
+                                </EuiFlexItem>
+                              ),
+                            )}
+                          </EuiFlexGroup>
+                        </EuiFlexItem>
+                      </EuiFlexGroup>
+
+                      <EuiSpacer size="s" />
+
+                      {alertsLoading ? (
+                        <div style={{ textAlign: 'center', padding: '24px 0' }}>
+                          <EuiLoadingSpinner size="l" />
+                        </div>
+                      ) : (
+                        <div style={{ maxHeight: '460px', overflowY: 'auto' }}>
+                          <EuiText size="xs" color="subdued">
+                            <p>
+                              Toplam <strong>{filteredAlerts.length}</strong>{' '}
+                              tekil alarm gösteriliyor.
+                            </p>
+                          </EuiText>
+                          <EuiSpacer size="xs" />
+                          {filteredAlerts.map((a) => {
+                            const sev = severityMeta(a.severity);
+                            return (
+                              <React.Fragment key={a.alertId}>
+                                <EuiPanel
+                                  paddingSize="s"
+                                  hasBorder={true}
+                                  hasShadow={false}
+                                >
+                                  <EuiFlexGroup
+                                    alignItems="center"
+                                    justifyContent="spaceBetween"
+                                    gutterSize="xs"
+                                    responsive={false}
+                                  >
+                                    <EuiFlexItem grow={false}>
+                                      <EuiBadge color={sev.color}>
+                                        {sev.label}
+                                      </EuiBadge>
+                                    </EuiFlexItem>
+                                    <EuiFlexItem grow={false}>
+                                      <EuiBadge color="hollow">
+                                        {a.source}
+                                      </EuiBadge>
+                                    </EuiFlexItem>
+                                    <EuiFlexItem grow={true}>
+                                      <EuiText size="xs">
+                                        <strong>{a.title}</strong>
+                                      </EuiText>
+                                    </EuiFlexItem>
+                                    <EuiFlexItem grow={false}>
+                                      <EuiText size="xs" color="subdued">
+                                        <span>{formatDateTime(a.timestamp)}</span>
+                                      </EuiText>
+                                    </EuiFlexItem>
+                                  </EuiFlexGroup>
+                                  <EuiSpacer size="xs" />
+                                  <div
+                                    style={{
+                                      fontFamily: 'monospace',
+                                      fontSize: '11px',
+                                      color: '#343741',
+                                      backgroundColor: '#F5F7FA',
+                                      padding: '6px 8px',
+                                      borderRadius: '4px',
+                                      wordBreak: 'break-all',
+                                    }}
+                                  >
+                                    {a.original || a.title}
+                                  </div>
+                                  <EuiSpacer size="xs" />
+                                  <EuiText size="xs" color="subdued">
+                                    <span>
+                                      docId: <code>{a.alertId}</code>
+                                      {a.user ? ` · user: ${a.user}` : ''}
+                                      {a.destPort ? ` · port: ${a.destPort}` : ''}
+                                    </span>
+                                  </EuiText>
+                                </EuiPanel>
+                                <EuiSpacer size="xs" />
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {detailTab === 'chat' && (
+                    <IncidentChatBox core={core} incident={selectedIncident} />
+                  )}
                 </EuiPanel>
               )}
             </EuiFlexItem>
           </EuiFlexGroup>
         )}
-      </EuiPageTemplate.Section>
-    </EuiPageTemplate>
+      </div>
+    </div>
   );
 };

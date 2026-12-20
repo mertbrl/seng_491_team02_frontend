@@ -200,4 +200,121 @@ export function registerRoutes(router: IRouter, logger: Logger): void {
       });
     },
   );
+
+  router.get(
+    {
+      path: '/api/soc_investigations/incidents/{id}/alerts',
+      validate: {
+        params: schema.object({
+          id: schema.string(),
+        }),
+      },
+    },
+    async (_context, request, response) => {
+      const { id } = request.params;
+      const backendUrl = getBackendUrl();
+      if (backendUrl) {
+        try {
+          const upstream = await fetchJsonWithTimeout(
+            `${backendUrl}/api/incidents/${encodeURIComponent(id)}/alerts`,
+            {},
+            6000,
+          );
+          if (upstream.ok) {
+            return response.ok({ body: await upstream.json() });
+          }
+        } catch (err) {
+          logger.warn(
+            `socInvestigations: upstream alerts lookup failed for ${id}: ${String(err)}`,
+          );
+        }
+      }
+
+      const found = demoIncidents.find((inc) => inc.id === id);
+      if (!found) {
+        return response.notFound({
+          body: { message: `Incident not found: ${id}` },
+        });
+      }
+      const fallbackAlerts = found.evidence.map((ev) => ({
+        alertId: ev.docId,
+        sourceIndex: ev.sourceIndex,
+        timestamp: ev.timestamp,
+        source: ev.source,
+        title: found.title,
+        severity: found.severity,
+        host: found.host,
+        sourceIp: found.sourceIp,
+        user: found.targetUser || null,
+        category: 'demo',
+        mitreTechniques: found.mitreTechniques,
+        original: ev.summary,
+      }));
+      return response.ok({
+        body: { incidentId: id, total: fallbackAlerts.length, alerts: fallbackAlerts },
+      });
+    },
+  );
+
+  router.post(
+    {
+      path: '/api/soc_investigations/incidents/{id}/chat',
+      validate: {
+        params: schema.object({
+          id: schema.string(),
+        }),
+        body: schema.object({
+          message: schema.string(),
+          history: schema.maybe(
+            schema.arrayOf(
+              schema.object({
+                role: schema.string(),
+                content: schema.string(),
+              }),
+            ),
+          ),
+        }),
+      },
+    },
+    async (_context, request, response) => {
+      const { id } = request.params;
+      const { message, history } = request.body;
+      const backendUrl = getBackendUrl();
+      if (backendUrl) {
+        try {
+          const upstream = await fetchJsonWithTimeout(
+            `${backendUrl}/api/incidents/${encodeURIComponent(id)}/chat`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ message, history: history || [] }),
+            },
+            30000,
+          );
+          if (upstream.ok) {
+            return response.ok({ body: await upstream.json() });
+          }
+        } catch (err) {
+          logger.warn(
+            `socInvestigations: upstream chat failed for ${id}: ${String(err)}`,
+          );
+        }
+      }
+
+      const found = demoIncidents.find((inc) => inc.id === id);
+      if (!found) {
+        return response.notFound({
+          body: { message: `Incident not found: ${id}` },
+        });
+      }
+      return response.ok({
+        body: {
+          reply: `${found.id} (${found.title}): ${found.summary}`,
+          citedDocIds: found.evidence.map((e) => e.docId),
+          mode: 'demo',
+          timestamp: new Date().toISOString(),
+        },
+      });
+    },
+  );
 }

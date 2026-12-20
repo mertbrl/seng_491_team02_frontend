@@ -70,3 +70,29 @@ export interface IncidentsSummary {
   falsePositiveCount: number;
   pendingCount: number;
 }
+
+export interface AlertItem {
+  alertId: string;
+  sourceIndex: string;
+  timestamp: string;
+  source: 'Wazuh' | 'Suricata';
+  title: string;
+  severity: Severity;
+  host: string;
+  sourceIp: string;
+  destIp?: string | null;
+  destPort?: number | null;
+  user?: string | null;
+  category: string;
+  outcome?: string | null;
+  mitreTechniques: string[];
+  original: string;
+}
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  citedDocIds?: string[];
+  mode?: string;
+  timestamp?: string;
+}
