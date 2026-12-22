@@ -152,9 +152,11 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
                     <span>
                       {' '}
                       ·{' '}
-                      {msg.mode === 'ollama'
-                        ? 'Ollama LLM'
-                        : 'Kanıt Tabanlı Önizleme'}
+                      {msg.mode === 'llm'
+                        ? 'Canlı LLM API'
+                        : msg.mode === 'ollama'
+                          ? 'Ollama LLM'
+                          : 'Kanıt Tabanlı Önizleme'}
                     </span>
                   )}
                 </EuiText>

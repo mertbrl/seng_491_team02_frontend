@@ -57,6 +57,9 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [innerTab, setInnerTab] = useState<SidecarInnerTab>('summary');
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [investigatingId, setInvestigatingId] = useState<string | null>(null);
+  const [grouping, setGrouping] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [alertsByInc, setAlertsByInc] = useState<Record<string, AlertItem[]>>({});
 
   const loadIncidents = useCallback(async () => {
@@ -96,6 +99,57 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
       })
       .catch(() => {});
   }, [core.http, expandedId, innerTab, alertsByInc]);
+
+  const handleGroupAlerts = useCallback(async () => {
+    setGrouping(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await core.http.post<{
+        incidentCount?: number;
+        mergedCount?: number;
+      }>('/api/soc_investigations/grouping/run');
+      setNotice(
+        `Gruplama tamamlandı: ${res.incidentCount ?? 0} incident${res.mergedCount ? ` (${res.mergedCount} birleşti)` : ''}.`,
+      );
+      await loadIncidents();
+    } catch (err) {
+      setError(`Gruplama başarısız: ${String(err)}`);
+    } finally {
+      setGrouping(false);
+    }
+  }, [core.http, loadIncidents]);
+
+  const handleInvestigate = useCallback(
+    async (id: string) => {
+      setInvestigatingId(id);
+      setError(null);
+      setNotice(null);
+      try {
+        const res = await core.http.post<{
+          incident: Incident;
+          model?: string | null;
+          verifiedEvidenceCount?: number;
+        }>(
+          `/api/soc_investigations/incidents/${encodeURIComponent(id)}/investigate`,
+        );
+        if (res.incident) {
+          setIncidents((prev) =>
+            prev.map((inc) => (inc.id === id ? res.incident : inc)),
+          );
+        }
+        setNotice(
+          `${id} incelendi (${res.verifiedEvidenceCount ?? 0} doğrulanmış kanıt).`,
+        );
+        await loadIncidents();
+      } catch (err) {
+        setError(`AI inceleme hatası: ${String(err)}`);
+      } finally {
+        setInvestigatingId(null);
+      }
+    },
+    [core.http, loadIncidents],
+  );
 
   const sendFeedback = useCallback(
     async (id: string, decision: AnalystDecision) => {
@@ -157,6 +211,15 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
         </EuiFlexItem>
         <EuiFlexItem grow={false}>
           <EuiFlexGroup gutterSize="xs" responsive={false}>
+            <EuiFlexItem grow={false}>
+              <EuiButtonIcon
+                iconType="merge"
+                aria-label="Alarmları grupla"
+                title="Alarmları grupla"
+                isLoading={grouping}
+                onClick={() => void handleGroupAlerts()}
+              />
+            </EuiFlexItem>
             <EuiFlexItem grow={false}>
               <EuiButtonIcon
                 iconType="refresh"
@@ -251,6 +314,18 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
         </React.Fragment>
       )}
 
+      {notice && (
+        <React.Fragment>
+          <EuiCallOut
+            title={notice}
+            color="primary"
+            iconType="checkInCircleFilled"
+            size="s"
+          />
+          <EuiSpacer size="s" />
+        </React.Fragment>
+      )}
+
       {loading ? (
         <div style={{ textAlign: 'center', padding: '32px 0' }}>
           <EuiLoadingSpinner size="l" />
@@ -335,6 +410,18 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
                     <EuiFlexItem grow={false}>
                       <EuiBadge color={dec.color}>{dec.label}</EuiBadge>
                     </EuiFlexItem>
+                    {inc.mixedClusterWarning && (
+                      <EuiFlexItem grow={false}>
+                        <EuiBadge color="warning">Karışık Küme</EuiBadge>
+                      </EuiFlexItem>
+                    )}
+                    {inc.mergeConflictWarning && (
+                      <EuiFlexItem grow={false}>
+                        <EuiBadge color="danger">
+                          Birleştirme Çelişkisi
+                        </EuiBadge>
+                      </EuiFlexItem>
+                    )}
                   </EuiFlexGroup>
                 </div>
 
@@ -366,6 +453,32 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
 
                     {innerTab === 'summary' && (
                       <div>
+                        {inc.mergeConflictWarning && (
+                          <React.Fragment>
+                            <EuiCallOut
+                              title="Birleştirme Çelişkisi"
+                              color="danger"
+                              iconType="alert"
+                              size="s"
+                            >
+                              <p>{inc.mergeConflictReason}</p>
+                            </EuiCallOut>
+                            <EuiSpacer size="xs" />
+                          </React.Fragment>
+                        )}
+                        {inc.mixedClusterWarning && (
+                          <React.Fragment>
+                            <EuiCallOut
+                              title="Karışık Küme"
+                              color="warning"
+                              iconType="alert"
+                              size="s"
+                            >
+                              <p>{inc.mixedClusterReason}</p>
+                            </EuiCallOut>
+                            <EuiSpacer size="xs" />
+                          </React.Fragment>
+                        )}
                         <EuiText size="xs">
                           <p>{inc.summary}</p>
                         </EuiText>
@@ -375,6 +488,18 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({
                           <strong>IP:</strong> {inc.sourceIp}
                         </EuiText>
                         <EuiSpacer size="s" />
+                        <EuiButton
+                          size="s"
+                          color="accent"
+                          fill={true}
+                          fullWidth={true}
+                          iconType="bolt"
+                          isLoading={investigatingId === inc.id}
+                          onClick={() => void handleInvestigate(inc.id)}
+                        >
+                          AI İncele
+                        </EuiButton>
+                        <EuiSpacer size="xs" />
                         <EuiFlexGroup gutterSize="xs" responsive={false}>
                           <EuiFlexItem>
                             <EuiButton

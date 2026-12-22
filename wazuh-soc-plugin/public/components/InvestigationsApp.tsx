@@ -60,6 +60,9 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [detailTab, setDetailTab] = useState<DetailTab>('overview');
   const [submitting, setSubmitting] = useState(false);
+  const [investigatingId, setInvestigatingId] = useState<string | null>(null);
+  const [grouping, setGrouping] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [alertsLoading, setAlertsLoading] = useState(false);
@@ -201,6 +204,72 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
     [core.http],
   );
 
+  const handleGroupAlerts = useCallback(async () => {
+    setGrouping(true);
+    setError(null);
+    setActionNotice(null);
+    try {
+      const res = await core.http.post<{
+        incidentCount?: number;
+        mergedCount?: number;
+        mergeConflicts?: number;
+      }>('/api/soc_investigations/grouping/run');
+      const mergedPart =
+        res.mergedCount && res.mergedCount > 0
+          ? `, ${res.mergedCount} birleştirildi`
+          : '';
+      const conflictPart =
+        res.mergeConflicts && res.mergeConflicts > 0
+          ? `, ${res.mergeConflicts} çelişki uyarısı`
+          : '';
+      setActionNotice(
+        `Gruplama tamamlandı: ${res.incidentCount ?? 0} aktif incident${mergedPart}${conflictPart}.`,
+      );
+      await loadIncidents();
+    } catch (err) {
+      setError(`Alarmlar gruplanamadı: ${String(err)}`);
+    } finally {
+      setGrouping(false);
+    }
+  }, [core.http, loadIncidents]);
+
+  const handleInvestigate = useCallback(
+    async (id: string) => {
+      setInvestigatingId(id);
+      setError(null);
+      setActionNotice(null);
+      try {
+        const res = await core.http.post<{
+          incident: Incident;
+          mode?: string;
+          model?: string | null;
+          verifiedEvidenceCount?: number;
+          rejectedHallucinatedDocIds?: string[];
+        }>(
+          `/api/soc_investigations/incidents/${encodeURIComponent(id)}/investigate`,
+        );
+        if (res.incident) {
+          setIncidents((prev) =>
+            prev.map((inc) => (inc.id === id ? res.incident : inc)),
+          );
+        }
+        const label = res.model || res.mode || 'LLM';
+        const verifiedCnt =
+          res.verifiedEvidenceCount ?? res.incident?.evidence?.length ?? 0;
+        const rejCnt = res.rejectedHallucinatedDocIds?.length ?? 0;
+        setActionNotice(
+          `${label} ile 3-agent inceleme tamamlandı (${verifiedCnt} doğrulanmış kanıt${rejCnt > 0 ? `, ${rejCnt} uydurma docId reddedildi` : ''}).`,
+        );
+        await loadIncidents();
+      } catch (err) {
+        setError(`AI inceleme başarısız (${id}): ${String(err)}`);
+      } finally {
+        setInvestigatingId(null);
+      }
+    },
+    [core.http, loadIncidents],
+  );
+
   const openCasesPage = useCallback(() => {
     const base = core.http.basePath.get() || '';
     window.location.href = `${base}/app/wazuh#/overview/?tab=case-management`;
@@ -248,13 +317,26 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
           </EuiText>
         </EuiFlexItem>
         <EuiFlexItem grow={false}>
-          <EuiButton
-            iconType="refresh"
-            onClick={() => void loadIncidents()}
-            isLoading={loading}
-          >
-            Yenile
-          </EuiButton>
+          <EuiFlexGroup gutterSize="s" responsive={false}>
+            <EuiFlexItem grow={false}>
+              <EuiButton
+                iconType="merge"
+                onClick={() => void handleGroupAlerts()}
+                isLoading={grouping}
+              >
+                Alarmları Grupla
+              </EuiButton>
+            </EuiFlexItem>
+            <EuiFlexItem grow={false}>
+              <EuiButton
+                iconType="refresh"
+                onClick={() => void loadIncidents()}
+                isLoading={loading}
+              >
+                Yenile
+              </EuiButton>
+            </EuiFlexItem>
+          </EuiFlexGroup>
         </EuiFlexItem>
       </EuiFlexGroup>
 
@@ -266,6 +348,18 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
             <EuiCallOut title="Bağlantı Uyarısı" color="danger" iconType="alert">
               <p>{error}</p>
             </EuiCallOut>
+            <EuiSpacer size="m" />
+          </React.Fragment>
+        )}
+
+        {actionNotice && (
+          <React.Fragment>
+            <EuiCallOut
+              title={actionNotice}
+              color="primary"
+              iconType="checkInCircleFilled"
+              size="s"
+            />
             <EuiSpacer size="m" />
           </React.Fragment>
         )}
@@ -422,6 +516,18 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                           <EuiFlexItem grow={false}>
                             <EuiBadge color={dec.color}>{dec.label}</EuiBadge>
                           </EuiFlexItem>
+                          {inc.mixedClusterWarning && (
+                            <EuiFlexItem grow={false}>
+                              <EuiBadge color="warning">Karışık Küme</EuiBadge>
+                            </EuiFlexItem>
+                          )}
+                          {inc.mergeConflictWarning && (
+                            <EuiFlexItem grow={false}>
+                              <EuiBadge color="danger">
+                                Birleştirme Çelişkisi
+                              </EuiBadge>
+                            </EuiFlexItem>
+                          )}
                         </EuiFlexGroup>
                       </EuiPanel>
                       <EuiSpacer size="s" />
@@ -530,6 +636,20 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                         <EuiFlexItem grow={false}>
                           <EuiButton
                             size="s"
+                            color="accent"
+                            fill={true}
+                            iconType="bolt"
+                            isLoading={investigatingId === selectedIncident.id}
+                            onClick={() =>
+                              void handleInvestigate(selectedIncident.id)
+                            }
+                          >
+                            AI İncele
+                          </EuiButton>
+                        </EuiFlexItem>
+                        <EuiFlexItem grow={false}>
+                          <EuiButton
+                            size="s"
                             color="primary"
                             fill={detailTab === 'chat'}
                             iconType="inspect"
@@ -579,6 +699,38 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
 
                   {detailTab === 'overview' && (
                     <div>
+                      {selectedIncident.mergeConflictWarning && (
+                        <React.Fragment>
+                          <EuiCallOut
+                            title="Otomatik Birleştirme Durduruldu"
+                            color="danger"
+                            iconType="alert"
+                            size="s"
+                          >
+                            <p>
+                              {selectedIncident.mergeConflictReason ||
+                                'Örtüşen incident kayıtlarında çelişkili analist kararları var.'}
+                            </p>
+                          </EuiCallOut>
+                          <EuiSpacer size="s" />
+                        </React.Fragment>
+                      )}
+                      {selectedIncident.mixedClusterWarning && (
+                        <React.Fragment>
+                          <EuiCallOut
+                            title="Karışık Küme Uyarısı"
+                            color="warning"
+                            iconType="alert"
+                            size="s"
+                          >
+                            <p>
+                              {selectedIncident.mixedClusterReason ||
+                                'Kümede farklı tipte alarmlar bir arada olabilir.'}
+                            </p>
+                          </EuiCallOut>
+                          <EuiSpacer size="s" />
+                        </React.Fragment>
+                      )}
                       <EuiCallOut
                         title={
                           selectedIncident.verdict === 'likely_true_positive'
@@ -621,6 +773,15 @@ export const InvestigationsApp: React.FC<InvestigationsAppProps> = ({
                             <EuiBadge color="accent">MITRE {tech}</EuiBadge>
                           </EuiFlexItem>
                         ))}
+                        {selectedIncident.mergedFrom &&
+                          selectedIncident.mergedFrom.length > 0 && (
+                            <EuiFlexItem grow={false}>
+                              <EuiBadge color="hollow">
+                                Birleştirilen:{' '}
+                                {selectedIncident.mergedFrom.join(', ')}
+                              </EuiBadge>
+                            </EuiFlexItem>
+                          )}
                       </EuiFlexGroup>
 
                       <EuiSpacer size="m" />

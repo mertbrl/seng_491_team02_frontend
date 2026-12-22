@@ -45,7 +45,9 @@ export interface Incident {
   rawAlertCount: number;
   sources: string[];
   host: string;
+  hosts?: string[];
   sourceIp: string;
+  topAlertTypes?: string[];
   targetUser?: string;
   mitreTechniques: string[];
   firstSeen: string;
@@ -53,6 +55,13 @@ export interface Incident {
   groupingMethod: string;
   caseStatus: CaseStatus;
   anchorFindingId: string;
+  caseSyncStatus?: 'synced' | 'pending_retry' | 'conflict_skipped';
+  mixedClusterWarning?: boolean;
+  mixedClusterReason?: string | null;
+  mergedInto?: string | null;
+  mergedFrom?: string[];
+  mergeConflictWarning?: boolean;
+  mergeConflictReason?: string | null;
   analystDecision: AnalystDecision;
   analystNote?: string;
   updatedAt: string;

@@ -289,7 +289,7 @@ export function registerRoutes(router: IRouter, logger: Logger): void {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ message, history: history || [] }),
             },
-            30000,
+            60000,
           );
           if (upstream.ok) {
             return response.ok({ body: await upstream.json() });
@@ -313,6 +313,120 @@ export function registerRoutes(router: IRouter, logger: Logger): void {
           citedDocIds: found.evidence.map((e) => e.docId),
           mode: 'demo',
           timestamp: new Date().toISOString(),
+        },
+      });
+    },
+  );
+
+  router.post(
+    {
+      path: '/api/soc_investigations/incidents/{id}/investigate',
+      validate: {
+        params: schema.object({
+          id: schema.string(),
+        }),
+      },
+    },
+    async (_context, request, response) => {
+      const { id } = request.params;
+      const backendUrl = getBackendUrl();
+      if (backendUrl) {
+        try {
+          const upstream = await fetchJsonWithTimeout(
+            `${backendUrl}/api/incidents/${encodeURIComponent(id)}/investigate`,
+            { method: 'POST' },
+            90000,
+          );
+          if (upstream.ok) {
+            const payload = await upstream.json();
+            return response.ok({ body: { mode: 'proxy', ...payload } });
+          }
+          if (upstream.status === 404) {
+            return response.notFound({
+              body: { message: `Incident not found: ${id}` },
+            });
+          }
+          const detail = await upstream.text();
+          logger.warn(
+            `socInvestigations: upstream investigate returned HTTP ${upstream.status} for ${id}: ${detail.slice(0, 200)}`,
+          );
+          return response.customError({
+            statusCode: 502,
+            body: { message: `Backend investigation failed (HTTP ${upstream.status})` },
+          });
+        } catch (err) {
+          logger.warn(
+            `socInvestigations: upstream investigate failed for ${id}: ${String(err)}`,
+          );
+          return response.customError({
+            statusCode: 502,
+            body: { message: `Backend investigation unreachable: ${String(err)}` },
+          });
+        }
+      }
+
+      const found = demoIncidents.find((inc) => inc.id === id);
+      if (!found) {
+        return response.notFound({
+          body: { message: `Incident not found: ${id}` },
+        });
+      }
+      return response.ok({
+        body: {
+          mode: 'demo',
+          incident: found,
+          toolsCalled: [],
+          verifiedEvidenceCount: found.evidence.length,
+          rejectedHallucinatedDocIds: [],
+        },
+      });
+    },
+  );
+
+  router.post(
+    {
+      path: '/api/soc_investigations/grouping/run',
+      validate: false,
+    },
+    async (_context, _request, response) => {
+      const backendUrl = getBackendUrl();
+      if (backendUrl) {
+        try {
+          const upstream = await fetchJsonWithTimeout(
+            `${backendUrl}/api/grouping/run`,
+            { method: 'POST' },
+            30000,
+          );
+          if (upstream.ok) {
+            const payload = await upstream.json();
+            return response.ok({ body: { mode: 'proxy', ...payload } });
+          }
+          const detail = await upstream.text();
+          logger.warn(
+            `socInvestigations: upstream grouping/run returned HTTP ${upstream.status}: ${detail.slice(0, 200)}`,
+          );
+          return response.customError({
+            statusCode: 502,
+            body: { message: `Backend grouping failed (HTTP ${upstream.status})` },
+          });
+        } catch (err) {
+          logger.warn(
+            `socInvestigations: upstream grouping/run failed: ${String(err)}`,
+          );
+          return response.customError({
+            statusCode: 502,
+            body: { message: `Backend grouping unreachable: ${String(err)}` },
+          });
+        }
+      }
+
+      return response.ok({
+        body: {
+          mode: 'demo',
+          incidentCount: demoIncidents.length,
+          mergedCount: 0,
+          mergeConflicts: 0,
+          incidents: demoIncidents,
         },
       });
     },
