@@ -64,6 +64,12 @@ export function registerRoutes(router: IRouter, logger: Logger): void {
       logger.warn(
         `socInvestigations: ${method} ${path} returned HTTP ${upstream.status}: ${upstream.text.slice(0, 200)}`,
       );
+      if (upstream.status === 409) {
+        return response.customError({
+          statusCode: 409,
+          body: { message: JSON.parse(upstream.text).detail || 'İşlem şu anda yapılamıyor.' },
+        });
+      }
       if (upstream.status === 404) {
         return response.notFound({ body: { message: 'Kayıt bulunamadı.' } });
       }
@@ -171,6 +177,24 @@ export function registerRoutes(router: IRouter, logger: Logger): void {
         method: 'POST',
         timeoutMs: INVESTIGATE_TIMEOUT_MS,
       }),
+  );
+
+  router.post(
+    { path: '/api/soc_investigations/incidents/{id}/explain', validate: idParams },
+    async (_context, request, response) =>
+      forward(response, `${incidentPath(request.params.id)}/explain`, {
+        method: 'POST',
+        timeoutMs: 75000,
+      }),
+  );
+
+  router.post(
+    {
+      path: '/api/soc_investigations/automation',
+      validate: { body: schema.object({ enabled: schema.boolean() }) },
+    },
+    async (_context, request, response) =>
+      forward(response, '/api/automation', { method: 'POST', body: request.body }),
   );
 
   router.post(

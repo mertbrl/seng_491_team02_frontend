@@ -12,357 +12,372 @@ import {
   EuiSpacer,
   EuiText,
   EuiTitle,
+  copyToClipboard,
 } from '@elastic/eui';
+import type { CoreStart } from '../../../src/core/public';
 import type { EvidenceItem, Incident } from '../../common/types';
 import type { IncidentsState } from '../hooks/useIncidents';
 import {
   assessmentMeta,
   decisionMeta,
+  firstSentences,
   formatDateTime,
   severityMismatch,
 } from '../utils/formatters';
+import { findingsPath, handoffText } from '../utils/handoff';
+import { AlertList } from './AlertList';
+import { IncidentChatBox, renderReply } from './IncidentChatBox';
 
 interface Props {
+  core: CoreStart;
   incident: Incident;
   state: IncidentsState;
   compact?: boolean;
+  onOpen: (id: string) => void;
 }
 
-const LINK_LABEL: Record<string, string> = {
-  member: 'Olayın alarmı',
-  source_ip: 'Aynı kaynak IP',
-  host_only: 'Yalnızca aynı makine',
-};
+const EVIDENCE_SHOWN = 3;
 
-const List: React.FC<{ title: string; items: string[]; empty?: string }> = ({
+/** Closed by default; its content is only built, and only loads data, once opened. */
+const Section: React.FC<{ id: string; title: string; children: () => React.ReactNode }> = ({
+  id,
   title,
-  items,
-  empty,
+  children,
 }) => {
-  if (!items?.length && !empty) {
-    return null;
-  }
+  const [opened, setOpened] = useState(false);
   return (
-    <EuiText size="s">
-      <h4>{title}</h4>
-      {items?.length ? (
-        <ul>
-          {items.map((item, i) => (
-            <li key={i}>{item}</li>
-          ))}
-        </ul>
-      ) : (
-        <p>{empty}</p>
-      )}
-    </EuiText>
+    <React.Fragment>
+      <EuiAccordion
+        id={id}
+        buttonContent={title}
+        paddingSize="s"
+        onToggle={(isOpen: boolean) => isOpen && setOpened(true)}
+      >
+        {opened && children()}
+      </EuiAccordion>
+      <EuiSpacer size="s" />
+    </React.Fragment>
   );
 };
 
+const List: React.FC<{ title: string; items: string[] }> = ({ title, items }) =>
+  items.length === 0 ? null : (
+    <EuiText size="s">
+      <h4>{title}</h4>
+      <ul>
+        {items.map((item, i) => (
+          <li key={i}>{item}</li>
+        ))}
+      </ul>
+    </EuiText>
+  );
+
 const EvidenceRow: React.FC<{ item: EvidenceItem }> = ({ item }) => (
   <EuiPanel paddingSize="s" hasBorder={true} hasShadow={false}>
-    <EuiFlexGroup gutterSize="xs" alignItems="center" wrap={true} responsive={false}>
-      <EuiFlexItem grow={false}>
-        <EuiText size="xs">
-          <strong>{formatDateTime(item.timestamp)}</strong>
-        </EuiText>
-      </EuiFlexItem>
-      <EuiFlexItem grow={false}>
-        <EuiBadge color="hollow">{item.source}</EuiBadge>
-      </EuiFlexItem>
-      {item.link && (
-        <EuiFlexItem grow={false}>
-          <EuiBadge color={item.link === 'host_only' ? 'warning' : 'hollow'}>
-            {LINK_LABEL[item.link]}
-          </EuiBadge>
-        </EuiFlexItem>
-      )}
-      {!item.verified && (
-        <EuiFlexItem grow={false}>
-          <EuiBadge color="danger">Doğrulanamadı</EuiBadge>
-        </EuiFlexItem>
-      )}
-    </EuiFlexGroup>
-    <EuiSpacer size="xs" />
+    <EuiText size="xs" color="subdued">
+      {formatDateTime(item.timestamp)} · {item.source}
+      {item.link === 'host_only' && ' · yalnızca aynı makineden, bağ kesin değil'}{' '}
+      {!item.verified && <EuiBadge color="danger">Doğrulanamadı</EuiBadge>}
+    </EuiText>
     <EuiText size="xs">
       <code style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>{item.summary}</code>
-    </EuiText>
-    <EuiText size="xs" color="subdued">
-      docId: {item.docId}
     </EuiText>
   </EuiPanel>
 );
 
+const Evidence: React.FC<{ items: EvidenceItem[] }> = ({ items }) => {
+  const [all, setAll] = useState(false);
+  if (items.length === 0) {
+    return null;
+  }
+  // Sorted by time: the latest records show how far the activity got.
+  const shown = all ? items : items.slice(-EVIDENCE_SHOWN);
+  return (
+    <React.Fragment>
+      <EuiTitle size="xs">
+        <h3>Kanıtlar</h3>
+      </EuiTitle>
+      <EuiSpacer size="xs" />
+      {shown.map((ev) => (
+        <React.Fragment key={ev.id}>
+          <EvidenceRow item={ev} />
+          <EuiSpacer size="xs" />
+        </React.Fragment>
+      ))}
+      {items.length > EVIDENCE_SHOWN && (
+        <EuiButtonEmpty size="xs" onClick={() => setAll(!all)}>
+          {all ? 'Daha az göster' : `Tüm kanıtları göster (${items.length})`}
+        </EuiButtonEmpty>
+      )}
+      <EuiSpacer size="m" />
+    </React.Fragment>
+  );
+};
+
 /** How often the same source did this here before: the first question in false alarm triage. */
-const History: React.FC<{ incident: Incident }> = ({ incident }) => {
+function historyText(incident: Incident): string | null {
   const b = incident.baseline;
   if (!b) {
     return null;
   }
-  return (
-    <EuiText size="s">
-      <h4>Geçmişle karşılaştırma</h4>
-      <p>
-        {b.historicalCount === 0 ? (
-          <span>
-            {incident.sourceIp}, son {b.lookbackDays} günde {incident.host} üzerinde hiç görülmedi.
-          </span>
-        ) : (
-          <span>
-            {incident.sourceIp}, son {b.lookbackDays} günde {incident.host} üzerinde{' '}
-            <strong>{b.activeDays} ayrı günde</strong> görüldü ({b.historicalCount} kayıt).{' '}
-            {b.newBehaviors.length === 0
-              ? 'Bugünkü davranışların hepsi geçmişte de var.'
-              : 'Geçmişte hiç olmayan davranışlar:'}
-          </span>
-        )}
-      </p>
-      {b.historicalCount > 0 && b.newBehaviors.length > 0 && (
-        <p>
-          {b.newBehaviors.map((n) => (
-            <EuiBadge key={n} color="warning">
-              {n}
-            </EuiBadge>
-          ))}
-        </p>
-      )}
-    </EuiText>
-  );
-};
+  if (b.historicalCount === 0) {
+    return `${incident.sourceIp}, son ${b.lookbackDays} günde ${incident.host} üzerinde hiç görülmedi.`;
+  }
+  const seen = `${incident.sourceIp}, son ${b.lookbackDays} günde ${incident.host} üzerinde ${b.activeDays} ayrı günde görüldü.`;
+  return b.newBehaviors.length === 0
+    ? `${seen} Bugünkü davranışların hepsi geçmişte de var.`
+    : `${seen} Geçmişte olmayan davranışlar: ${b.newBehaviors.join(', ')}.`;
+}
 
-const Decision: React.FC<Props> = ({ incident, state, compact }) => {
+const Decision: React.FC<{ incident: Incident; state: IncidentsState }> = ({ incident, state }) => {
   const [note, setNote] = useState('');
   useEffect(() => setNote(''), [incident.id]);
-  const busy = state.submittingId === incident.id;
+  const busy = state.isBusy('decide', incident.id);
 
   if (incident.analystDecision !== 'pending') {
     const meta = decisionMeta(incident.analystDecision);
     return (
-      <EuiPanel paddingSize="s" color="subdued" hasShadow={false}>
-        <EuiFlexGroup gutterSize="s" alignItems="center" wrap={true} responsive={false}>
-          <EuiFlexItem grow={false}>
-            <EuiBadge color={meta.color}>{meta.label}</EuiBadge>
-          </EuiFlexItem>
-          <EuiFlexItem grow={true}>
-            <EuiText size="s">{incident.analystNote || 'Not eklenmedi.'}</EuiText>
-          </EuiFlexItem>
-          <EuiFlexItem grow={false}>
-            <EuiButtonEmpty
-              size="s"
-              isLoading={busy}
-              onClick={() => void state.decide(incident.id, 'pending')}
-            >
-              Kararı geri al
-            </EuiButtonEmpty>
-          </EuiFlexItem>
-        </EuiFlexGroup>
-      </EuiPanel>
+      <EuiText size="s">
+        <EuiBadge color={meta.color}>{meta.label}</EuiBadge> {incident.analystNote}{' '}
+        <EuiButtonEmpty
+          size="xs"
+          isLoading={busy}
+          onClick={() => void state.decide(incident.id, 'pending')}
+        >
+          Kararı geri al
+        </EuiButtonEmpty>
+      </EuiText>
     );
   }
   return (
-    <EuiPanel paddingSize="s" color="subdued" hasShadow={false}>
-      <EuiFlexGroup gutterSize="s" alignItems="center" wrap={true} responsive={false}>
-        <EuiFlexItem grow={true} style={{ minWidth: compact ? '100%' : '220px' }}>
-          <EuiFieldText
-            compressed={true}
-            fullWidth={true}
-            aria-label="Karar notu"
-            placeholder="Karar notu (isteğe bağlı)"
-            maxLength={1000}
-            value={note}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)}
-          />
-        </EuiFlexItem>
-        <EuiFlexItem grow={false}>
-          <EuiButton
-            size="s"
-            color="danger"
-            isLoading={busy}
-            onClick={() => void state.decide(incident.id, 'true_positive', note.trim())}
-          >
-            Saldırı (TP)
-          </EuiButton>
-        </EuiFlexItem>
-        <EuiFlexItem grow={false}>
-          <EuiButton
-            size="s"
-            color="success"
-            isLoading={busy}
-            onClick={() => void state.decide(incident.id, 'false_positive', note.trim())}
-          >
-            Yanlış alarm (FP)
-          </EuiButton>
-        </EuiFlexItem>
-      </EuiFlexGroup>
-    </EuiPanel>
+    <EuiFlexGroup gutterSize="s" alignItems="center" wrap={true} responsive={false}>
+      <EuiFlexItem grow={true} style={{ minWidth: '200px' }}>
+        <EuiFieldText
+          compressed={true}
+          fullWidth={true}
+          aria-label="Karar notu"
+          placeholder="Not (isteğe bağlı)"
+          maxLength={1000}
+          value={note}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)}
+        />
+      </EuiFlexItem>
+      <EuiFlexItem grow={false}>
+        <EuiButton
+          size="s"
+          color="danger"
+          isLoading={busy}
+          onClick={() => void state.decide(incident.id, 'true_positive', note.trim())}
+        >
+          Saldırı
+        </EuiButton>
+      </EuiFlexItem>
+      <EuiFlexItem grow={false}>
+        <EuiButton
+          size="s"
+          color="success"
+          isLoading={busy}
+          onClick={() => void state.decide(incident.id, 'false_positive', note.trim())}
+        >
+          Yanlış alarm
+        </EuiButton>
+      </EuiFlexItem>
+    </EuiFlexGroup>
   );
 };
 
-/** Verdict, reasons for and against, history, evidence and the analyst's decision. */
-export const IncidentReport: React.FC<Props> = ({ incident, state, compact = false }) => {
-  const running = state.investigating.includes(incident.id);
-  const result = state.results[incident.id];
+const Shortcuts: React.FC<{ core: CoreStart; incident: Incident }> = ({ core, incident }) => {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [incident.id]);
+  return (
+    <EuiFlexGroup gutterSize="m" wrap={true} responsive={false}>
+      <EuiFlexItem grow={false}>
+        <EuiButtonEmpty
+          size="xs"
+          flush="both"
+          iconType="popout"
+          href={core.http.basePath.prepend(findingsPath(incident))}
+          target="_blank"
+        >
+          Wazuh Findings&apos;te aç
+        </EuiButtonEmpty>
+      </EuiFlexItem>
+      <EuiFlexItem grow={false}>
+        <EuiButtonEmpty
+          size="xs"
+          flush="both"
+          iconType={copied ? 'check' : 'copy'}
+          onClick={() => setCopied(copyToClipboard(handoffText(incident)))}
+        >
+          {copied ? 'Kopyalandı' : 'Raporu kopyala'}
+        </EuiButtonEmpty>
+      </EuiFlexItem>
+    </EuiFlexGroup>
+  );
+};
+
+/** What happened, on what evidence, and the decision. Everything else opens on request. */
+export const IncidentReport: React.FC<Props> = ({ core, incident, state, compact, onOpen }) => {
+  const running = state.isBusy('investigate', incident.id);
+  const explaining = state.isBusy('explain', incident.id);
+  const failure = state.failures[incident.id];
   const investigated = incident.investigationMode === 'llm';
   const assessment = assessmentMeta(incident);
   const mismatch = severityMismatch(incident);
+  const history = historyText(incident);
+  const past = incident.pastDecisions;
+  const related = incident.related || [];
+  const explained = incident.explanation && incident.explanationFor === incident.investigatedAt;
+  const key = `${compact ? 'panel' : 'page'}-${incident.id}`;
+  const notes = [
+    past &&
+      `Bu kaynak ve alarm türü daha önce ${[
+        past.falsePositive ? `${past.falsePositive} kez yanlış alarm` : '',
+        past.truePositive ? `${past.truePositive} kez saldırı` : '',
+      ]
+        .filter(Boolean)
+        .join(', ')} sayıldı.${past.lastNote ? ` Son not: "${past.lastNote}"` : ''}`,
+    mismatch,
+    investigated &&
+      incident.alertsSinceInvestigation > 0 &&
+      `İncelemeden sonra ${incident.alertsSinceInvestigation} yeni alarm geldi; değerlendirme bunları içermiyor.`,
+    incident.mergeConflictWarning && incident.mergeConflictReason,
+    incident.mixedClusterWarning &&
+      `Bu olayda farklı türde alarmlar bir arada: ${incident.mixedClusterReason || ''}`,
+  ].filter(Boolean) as string[];
 
   return (
     <div>
-      {incident.mergeConflictWarning && (
-        <React.Fragment>
-          <EuiCallOut title="Otomatik birleştirme durduruldu" color="danger" iconType="alert" size="s">
-            <p>{incident.mergeConflictReason}</p>
-          </EuiCallOut>
-          <EuiSpacer size="s" />
-        </React.Fragment>
+      {(incident.quickFacts || []).length > 0 && (
+        <EuiText size="s">
+          <p>{incident.quickFacts!.join(' · ')}</p>
+        </EuiText>
       )}
-      {incident.mixedClusterWarning && (
-        <React.Fragment>
-          <EuiCallOut
-            title={`Karışık küme: ${incident.mixedClusterReason || 'farklı tipte alarmlar bir arada'}`}
-            color="warning"
-            iconType="alert"
-            size="s"
-          />
-          <EuiSpacer size="s" />
-        </React.Fragment>
-      )}
-      {investigated && incident.alertsSinceInvestigation > 0 && (
-        <React.Fragment>
-          <EuiCallOut
-            title={`İncelemeden sonra ${incident.alertsSinceInvestigation} yeni alarm geldi; değerlendirme bunları içermiyor.`}
-            color="warning"
-            iconType="clock"
-            size="s"
-          />
-          <EuiSpacer size="s" />
-        </React.Fragment>
-      )}
-
+      <EuiSpacer size="xs" />
+      <Shortcuts core={core} incident={incident} />
+      <EuiSpacer size="s" />
       <EuiCallOut
         title={
-          investigated
-            ? `${assessment.label} · modelin güveni %${Math.round(incident.confidence * 100)}`
-            : assessment.label
+          running
+            ? 'AI inceliyor… (20-30 saniye)'
+            : investigated
+              ? `${assessment.label} (modelin kendi tahmini: %${Math.round(incident.confidence * 100)})`
+              : assessment.label
         }
         color={
-          assessment.color === 'hollow'
+          running || assessment.color === 'hollow'
             ? 'primary'
             : (assessment.color as 'danger' | 'success' | 'warning')
         }
-        iconType={investigated ? 'inspect' : 'iInCircle'}
       >
         <p>
           {investigated || incident.investigationMode === 'rules'
-            ? incident.summary
-            : 'Alarmlar gruplandı, ama loglar henüz araştırılmadı. Bu olay için bir değerlendirme yok.'}
+            ? firstSentences(incident.summary, 2)
+            : 'Alarmlar gruplandı, loglar henüz araştırılmadı.'}
         </p>
-        {mismatch && (
-          <p>
-            <strong>{mismatch}</strong>
+        {notes.map((n) => (
+          <p key={n}>
+            <strong>{n}</strong>
           </p>
-        )}
+        ))}
       </EuiCallOut>
-      <EuiSpacer size="s" />
-
-      <EuiButton
-        size="s"
-        fill={!investigated}
-        fullWidth={compact}
-        iconType={investigated ? 'refresh' : 'inspect'}
-        isLoading={running}
-        onClick={() => void state.investigate(incident.id)}
-      >
-        {running ? 'AI inceliyor…' : investigated ? 'Yeniden incele' : 'AI ile incele'}
-      </EuiButton>
-      {running && (
-        <EuiText size="xs" color="subdued">
-          <p>Üç ajan logları araştırıyor. Genellikle 20-30 saniye sürer.</p>
-        </EuiText>
-      )}
-      {result && !running && (
+      {failure && (
         <React.Fragment>
           <EuiSpacer size="s" />
-          <EuiCallOut
-            title={result.text}
-            color={result.ok ? 'success' : 'danger'}
-            iconType={result.ok ? 'check' : 'alert'}
-            size="s"
-          />
+          <EuiCallOut title={failure} color="danger" iconType="alert" size="s" />
         </React.Fragment>
       )}
-
-      {investigated && (
-        <React.Fragment>
-          <EuiSpacer size="m" />
-          <EuiFlexGroup gutterSize="l" direction={compact ? 'column' : 'row'}>
-            <EuiFlexItem>
-              <List
-                title="Saldırı olduğunu düşündüren"
-                items={incident.attackIndicators}
-                empty="Bulgu yok."
-              />
-            </EuiFlexItem>
-            <EuiFlexItem>
-              <List
-                title="Zararsız olduğunu düşündüren"
-                items={incident.benignIndicators}
-                empty="Bulgu yok."
-              />
-            </EuiFlexItem>
-          </EuiFlexGroup>
-          <EuiSpacer size="m" />
-          <History incident={incident} />
-          <EuiSpacer size="m" />
-          <EuiFlexGroup gutterSize="l" direction={compact ? 'column' : 'row'}>
-            {incident.missingEvidence.length > 0 && (
-              <EuiFlexItem>
-                <List title="Loglarda olmayan bilgi" items={incident.missingEvidence} />
-              </EuiFlexItem>
-            )}
-            {incident.nextSteps.length > 0 && (
-              <EuiFlexItem>
-                <List title="Önerilen adımlar" items={incident.nextSteps} />
-              </EuiFlexItem>
-            )}
-          </EuiFlexGroup>
-        </React.Fragment>
-      )}
-
       <EuiSpacer size="m" />
+
       <EuiTitle size="xs">
-        <h4>Analist kararı</h4>
+        <h3>Senin kararın</h3>
       </EuiTitle>
       <EuiSpacer size="xs" />
-      <Decision incident={incident} state={state} compact={compact} />
+      <Decision incident={incident} state={state} />
+      <EuiSpacer size="m" />
 
-      {incident.evidence.length > 0 && (
-        <React.Fragment>
-          <EuiSpacer size="m" />
-          <EuiTitle size="xs">
-            <h4>
-              Kanıtlar ({incident.evidence.filter((e) => e.verified).length}/
-              {incident.evidence.length} Indexer&apos;da doğrulandı)
-            </h4>
-          </EuiTitle>
-          <EuiSpacer size="xs" />
-          {incident.evidence.map((ev) => (
-            <React.Fragment key={ev.id}>
-              <EvidenceRow item={ev} />
-              <EuiSpacer size="xs" />
-            </React.Fragment>
-          ))}
-        </React.Fragment>
+      <Evidence key={incident.id} items={investigated ? incident.evidence : []} />
+
+      {explained ? (
+        <EuiPanel paddingSize="m" color="subdued" hasShadow={false}>
+          <EuiText size="s">
+            <div style={{ whiteSpace: 'pre-wrap' }}>{renderReply(incident.explanation!)}</div>
+          </EuiText>
+        </EuiPanel>
+      ) : (
+        <EuiFlexGroup gutterSize="s" wrap={true} responsive={false}>
+          {investigated && (
+            <EuiFlexItem grow={false}>
+              <EuiButton
+                size="s"
+                iconType="document"
+                isLoading={explaining}
+                isDisabled={running}
+                onClick={() => void state.explain(incident.id)}
+              >
+                {explaining ? 'Açıklama yazılıyor…' : 'Detaylı açıkla'}
+              </EuiButton>
+            </EuiFlexItem>
+          )}
+          {(!investigated || incident.alertsSinceInvestigation > 0) && (
+            <EuiFlexItem grow={false}>
+              <EuiButton
+                size="s"
+                iconType="inspect"
+                isLoading={running}
+                onClick={() => void state.investigate(incident.id)}
+              >
+                {investigated ? 'Yeniden incele' : 'Şimdi incele'}
+              </EuiButton>
+            </EuiFlexItem>
+          )}
+        </EuiFlexGroup>
       )}
+      <EuiSpacer size="m" />
 
+      {investigated && (
+        <Section id={`findings-${key}`} title="Bulgular ve önerilen adımlar">
+          {() => (
+            <React.Fragment>
+              <List title="Saldırı olduğunu düşündüren" items={incident.attackIndicators} />
+              <List title="Zararsız olduğunu düşündüren" items={incident.benignIndicators} />
+              {history && <List title="Geçmişle karşılaştırma" items={[history]} />}
+              <List title="Loglarda olmayan bilgi" items={incident.missingEvidence} />
+              <List title="Önerilen adımlar" items={incident.nextSteps} />
+            </React.Fragment>
+          )}
+        </Section>
+      )}
+      {related.length > 0 && (
+        <Section id={`related-${key}`} title={`İlişkili olabilecek olaylar (${related.length})`}>
+          {() =>
+            [...related]
+              .sort((a, b) => a.firstSeen.localeCompare(b.firstSeen))
+              .map((r) => (
+                <EuiText size="s" key={r.id}>
+                  {formatDateTime(r.firstSeen)} ·{' '}
+                  <EuiButtonEmpty size="xs" flush="both" onClick={() => onOpen(r.id)}>
+                    {r.title}
+                  </EuiButtonEmpty>{' '}
+                  <EuiBadge color={r.strong ? 'primary' : 'hollow'}>
+                    {r.reason}
+                    {!r.strong && ' (zayıf bağ)'}
+                  </EuiBadge>
+                </EuiText>
+              ))
+          }
+        </Section>
+      )}
+      <Section id={`alerts-${key}`} title={`Tüm alarmlar (${incident.rawAlertCount})`}>
+        {() => <AlertList core={core} incident={incident} />}
+      </Section>
+      <Section id={`chat-${key}`} title="AI'ya soru sor">
+        {() => <IncidentChatBox core={core} incident={incident} compact={compact} />}
+      </Section>
       {incident.agentTrace.length > 0 && (
-        <React.Fragment>
-          <EuiSpacer size="s" />
-          <EuiAccordion
-            id={`trace-${compact ? 'panel' : 'page'}-${incident.id}`}
-            buttonContent={`Ajanlar ne yaptı? (${incident.agentTrace.length} adım)`}
-            paddingSize="s"
-          >
-            {incident.agentTrace.map((step, i) => (
+        <Section id={`trace-${key}`} title="Ajanlar ne yaptı?">
+          {() =>
+            incident.agentTrace.map((step, i) => (
               <EuiText size="xs" key={`${step.agent}-${i}`}>
                 <p>
                   <strong>
@@ -373,9 +388,9 @@ export const IncidentReport: React.FC<Props> = ({ incident, state, compact = fal
                   {step.finding}
                 </p>
               </EuiText>
-            ))}
-          </EuiAccordion>
-        </React.Fragment>
+            ))
+          }
+        </Section>
       )}
     </div>
   );

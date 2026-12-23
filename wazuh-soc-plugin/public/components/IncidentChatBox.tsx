@@ -29,7 +29,7 @@ const QUICK_PROMPTS = [
 
 // Bold and code only. Replies can echo attacker-controlled log text, so links, images
 // and HTML are deliberately left as plain text.
-const renderReply = (text: string) =>
+export const renderReply = (text: string) =>
   text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((part, i) => {
     if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) {
       return <strong key={i}>{part.slice(2, -2)}</strong>;
@@ -56,7 +56,7 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
         content:
           incident.investigationMode === 'llm'
             ? `${incident.id} incelendi. Bulgular ve kanıtlar hakkında soru sorabilirsin.`
-            : `${incident.id} henüz AI tarafından incelenmedi. Yanıtlar yalnızca alarm özetine dayanır; önce "AI ile incele" adımını çalıştırmanı öneririm.`,
+            : `${incident.id} henüz AI tarafından incelenmedi. Yanıtlar yalnızca alarm özetine dayanır; önce incelenmesini öneririm.`,
       },
     ]);
     setInput('');

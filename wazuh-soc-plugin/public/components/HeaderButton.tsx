@@ -11,6 +11,7 @@ import type {
   ISidecarConfig,
   OverlayRef,
 } from '../../../src/core/public';
+import type { Incident } from '../../common/types';
 import { SidecarPanel } from './SidecarPanel';
 
 const DEFAULT_SIDECAR_WIDTH = 480;
@@ -18,6 +19,37 @@ const DEFAULT_SIDECAR_WIDTH = 480;
 export const SocHeaderButton: React.FC<{ core: CoreStart }> = ({ core }) => {
   const sidecarRef = useRef<OverlayRef | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [attacks, setAttacks] = useState(0);
+
+  // Visible on every Wazuh page: undecided incidents that look like an attack.
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      if (document.hidden) {
+        return;
+      }
+      try {
+        const res: { incidents: Incident[] } = await core.http.get(
+          '/api/soc_investigations/incidents',
+        );
+        if (active) {
+          setAttacks(
+            res.incidents.filter(
+              (i) => i.analystDecision === 'pending' && i.verdict === 'likely_true_positive',
+            ).length,
+          );
+        }
+      } catch {
+        // The panel itself shows why the backend cannot be reached.
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [core.http]);
 
   const closeSidecar = useCallback(() => {
     void sidecarRef.current?.close();
@@ -59,7 +91,12 @@ export const SocHeaderButton: React.FC<{ core: CoreStart }> = ({ core }) => {
   useEffect(() => closeSidecar, [closeSidecar]);
 
   return (
-    <EuiToolTip content="SOC Investigations" position="bottom">
+    <EuiToolTip
+      content={
+        attacks ? `SOC Investigations: ${attacks} muhtemel saldırı` : 'SOC Investigations'
+      }
+      position="bottom"
+    >
       <EuiHeaderSectionItemButton
         aria-label={
           isOpen
@@ -67,6 +104,7 @@ export const SocHeaderButton: React.FC<{ core: CoreStart }> = ({ core }) => {
             : 'SOC Investigations panelini aç'
         }
         aria-expanded={isOpen}
+        notification={attacks || undefined}
         onClick={() => {
           if (sidecarRef.current) {
             closeSidecar();
