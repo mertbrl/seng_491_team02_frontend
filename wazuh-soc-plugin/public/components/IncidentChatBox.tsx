@@ -12,6 +12,7 @@ import {
 } from '@elastic/eui';
 import type { CoreStart } from '../../../src/core/public';
 import type { ChatMessage, Incident } from '../../common/types';
+import { errorText } from '../utils/formatters';
 
 interface IncidentChatBoxProps {
   core: CoreStart;
@@ -20,11 +21,24 @@ interface IncidentChatBoxProps {
 }
 
 const QUICK_PROMPTS = [
-  'Neden TP/FP sayıldı?',
+  'Bu karara nasıl varıldı?',
   'Şimdi ne yapmalıyım?',
   'Hangi varlıklar etkilendi?',
   'Özet rapor çıkar',
 ];
+
+// Bold and code only. Replies can echo attacker-controlled log text, so links, images
+// and HTML are deliberately left as plain text.
+const renderReply = (text: string) =>
+  text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((part, i) => {
+    if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
+      return <code key={i}>{part.slice(1, -1)}</code>;
+    }
+    return part;
+  });
 
 export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
   core,
@@ -39,12 +53,15 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
     setMessages([
       {
         role: 'assistant',
-        content: `${incident.id} (${incident.title}) incelendi. Bu olayla ilgili soru sorabilir veya aşağıdaki hızlı sorulardan birine tıklayabilirsin.`,
-        citedDocIds: incident.evidence.map((e) => e.docId),
+        content:
+          incident.investigationMode === 'llm'
+            ? `${incident.id} incelendi. Bulgular ve kanıtlar hakkında soru sorabilirsin.`
+            : `${incident.id} henüz AI tarafından incelenmedi. Yanıtlar yalnızca alarm özetine dayanır; önce "AI ile incele" adımını çalıştırmanı öneririm.`,
       },
     ]);
     setInput('');
-  }, [incident.id, incident.title, incident.evidence]);
+    // Only for another incident or a new investigation; a list refresh keeps the conversation.
+  }, [incident.id, incident.investigationMode]);
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -53,8 +70,7 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
         return;
       }
       const userMsg: ChatMessage = { role: 'user', content: trimmed };
-      const nextHistory = [...messages, userMsg];
-      setMessages(nextHistory);
+      setMessages((prev) => [...prev, userMsg]);
       setInput('');
       setSending(true);
       try {
@@ -66,7 +82,8 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
         }>(`/api/soc_investigations/incidents/${encodeURIComponent(incident.id)}/chat`, {
           body: JSON.stringify({
             message: trimmed,
-            history: nextHistory.map((m) => ({
+            // The backend appends `message` itself; failed answers are not part of the talk.
+            history: messages.filter((m) => m.mode !== 'error').map((m) => ({
               role: m.role,
               content: m.content,
             })),
@@ -87,7 +104,8 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
           ...prev,
           {
             role: 'assistant',
-            content: `Yanıt alınamadı: ${String(err)}`,
+            content: `Yanıt alınamadı: ${errorText(err)}`,
+            mode: 'error',
           },
         ]);
       } finally {
@@ -121,9 +139,8 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
           maxHeight: compact ? '260px' : '380px',
           overflowY: 'auto',
           padding: '8px',
-          backgroundColor: '#F5F7FA',
           borderRadius: '6px',
-          border: '1px solid #E3E7EE',
+          border: '1px solid rgba(128, 128, 128, 0.3)',
         }}
       >
         {messages.map((msg, idx) => {
@@ -141,10 +158,8 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
                 paddingSize="s"
                 hasShadow={false}
                 hasBorder={true}
-                style={{
-                  maxWidth: '88%',
-                  backgroundColor: isUser ? '#E6F2FB' : '#FFFFFF',
-                }}
+                color={isUser ? 'subdued' : 'plain'}
+                style={{ maxWidth: '88%' }}
               >
                 <EuiText size="xs" color="subdued">
                   <strong>{isUser ? 'Analist' : 'SOC AI Asistanı'}</strong>
@@ -152,11 +167,11 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
                     <span>
                       {' '}
                       ·{' '}
-                      {msg.mode === 'llm'
-                        ? 'Canlı LLM API'
-                        : msg.mode === 'ollama'
-                          ? 'Ollama LLM'
-                          : 'Kanıt Tabanlı Önizleme'}
+                      {msg.mode === 'evidence_assistant'
+                        ? 'LLM yok, hazır şablon yanıt'
+                        : msg.mode === 'error'
+                          ? 'Hata'
+                          : 'LLM yanıtı'}
                     </span>
                   )}
                 </EuiText>
@@ -168,7 +183,7 @@ export const IncidentChatBox: React.FC<IncidentChatBoxProps> = ({
                     lineHeight: 1.45,
                   }}
                 >
-                  {msg.content}
+                  {isUser ? msg.content : renderReply(msg.content)}
                 </div>
                 {!isUser && msg.citedDocIds && msg.citedDocIds.length > 0 && (
                   <div style={{ marginTop: '6px' }}>

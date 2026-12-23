@@ -21,6 +21,18 @@ export interface EvidenceItem {
   source: 'Wazuh' | 'Suricata';
   summary: string;
   verified: boolean;
+  /** Why the record belongs to the incident; host_only is the weakest link. */
+  link?: 'member' | 'source_ip' | 'host_only' | null;
+}
+
+/** none: only grouped, rules: fixed rules, llm: agents ran, fallback: LLM unreachable */
+export type InvestigationMode = 'none' | 'rules' | 'llm' | 'fallback';
+
+export interface BaselineInfo {
+  historicalCount: number;
+  activeDays: number;
+  lookbackDays: number;
+  newBehaviors: string[];
 }
 
 export interface AgentTraceStep {
@@ -67,6 +79,14 @@ export interface Incident {
   updatedAt: string;
   agentTrace: AgentTraceStep[];
   evidence: EvidenceItem[];
+  investigationMode: InvestigationMode;
+  investigatedAt?: string | null;
+  alertsSinceInvestigation: number;
+  attackIndicators: string[];
+  benignIndicators: string[];
+  missingEvidence: string[];
+  nextSteps: string[];
+  baseline?: BaselineInfo | null;
 }
 
 export interface IncidentsSummary {
@@ -78,6 +98,9 @@ export interface IncidentsSummary {
   truePositiveCount: number;
   falsePositiveCount: number;
   pendingCount: number;
+  investigatedCount: number;
+  comparedCount: number;
+  agreedCount: number;
 }
 
 export interface AlertItem {

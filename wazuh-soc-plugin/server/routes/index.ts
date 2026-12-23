@@ -1,274 +1,154 @@
 import { schema } from '@osd/config-schema';
 import { IRouter, Logger } from '../../../../src/core/server';
-import { AnalystDecision, Incident } from '../../common/types';
-import { computeSummary, createInitialMockIncidents } from '../mock-data';
 
 const PLUGIN_VERSION = '5.0.0';
+// Dashboards drops idle sockets after 120 s; answer with a clear error before that.
+const INVESTIGATE_TIMEOUT_MS = 115000;
 
 function getBackendUrl(): string | null {
   const raw = process.env.SOC_AI_BACKEND_URL?.trim();
   return raw ? raw.replace(/\/+$/, '') : null;
 }
 
-async function fetchJsonWithTimeout(
+async function fetchWithTimeout(
   url: string,
-  init: RequestInit = {},
-  timeoutMs = 3000,
-): Promise<Response> {
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<{ status: number; ok: boolean; text: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    // The body is read inside the time limit too.
+    return { status: res.status, ok: res.ok, text: await res.text() };
   } finally {
     clearTimeout(timer);
   }
 }
 
 export function registerRoutes(router: IRouter, logger: Logger): void {
-  const demoIncidents: Incident[] = createInitialMockIncidents();
+  /**
+   * Forwards one call to the backend. When that fails the analyst gets an error, never
+   * placeholder incidents: invented data on a security screen is worse than no data.
+   */
+  async function forward(
+    response: any,
+    path: string,
+    options: { method?: 'GET' | 'POST'; body?: unknown; timeoutMs?: number } = {},
+  ) {
+    const backendUrl = getBackendUrl();
+    if (!backendUrl) {
+      return response.customError({
+        statusCode: 503,
+        body: { message: 'SOC_AI_BACKEND_URL tanımlı değil; AI servisine bağlanılamıyor.' },
+      });
+    }
+    const { method = 'GET', body, timeoutMs = 15000 } = options;
+    try {
+      const upstream = await fetchWithTimeout(
+        `${backendUrl}${path}`,
+        {
+          method,
+          ...(body === undefined
+            ? {}
+            : {
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+              }),
+        },
+        timeoutMs,
+      );
+      if (upstream.ok) {
+        return response.ok({ body: JSON.parse(upstream.text) });
+      }
+      logger.warn(
+        `socInvestigations: ${method} ${path} returned HTTP ${upstream.status}: ${upstream.text.slice(0, 200)}`,
+      );
+      if (upstream.status === 404) {
+        return response.notFound({ body: { message: 'Kayıt bulunamadı.' } });
+      }
+      return response.customError({
+        statusCode: 502,
+        body: { message: `AI servisi hata döndürdü (HTTP ${upstream.status}).` },
+      });
+    } catch (err) {
+      logger.warn(`socInvestigations: ${method} ${path} failed: ${String(err)}`);
+      const timedOut = (err as Error)?.name === 'AbortError';
+      return response.customError({
+        statusCode: timedOut ? 504 : 502,
+        body: {
+          message: timedOut
+            ? `AI servisi ${Math.round(timeoutMs / 1000)} saniyede yanıt vermedi.`
+            : 'AI servisine ulaşılamıyor. soc-ai-backend çalışıyor mu?',
+        },
+      });
+    }
+  }
+
+  const idParams = { params: schema.object({ id: schema.string() }) };
+  const incidentPath = (id: string) => `/api/incidents/${encodeURIComponent(id)}`;
 
   router.get(
-    {
-      path: '/api/soc_investigations/health',
-      validate: false,
-    },
-    async (_context, _request, response) => {
-      const backendUrl = getBackendUrl();
-      return response.ok({
+    { path: '/api/soc_investigations/health', validate: false },
+    async (_context, _request, response) =>
+      response.ok({
         body: {
           status: 'ok',
-          mode: backendUrl ? 'proxy' : 'demo',
-          backendUrl,
+          backendConfigured: getBackendUrl() !== null,
           pluginVersion: PLUGIN_VERSION,
         },
-      });
-    },
+      }),
   );
 
   router.get(
-    {
-      path: '/api/soc_investigations/incidents',
-      validate: false,
-    },
-    async (_context, _request, response) => {
-      const backendUrl = getBackendUrl();
-      if (backendUrl) {
-        try {
-          const upstream = await fetchJsonWithTimeout(
-            `${backendUrl}/api/incidents`,
-          );
-          if (upstream.ok) {
-            const payload = await upstream.json();
-            return response.ok({
-              body: {
-                mode: 'proxy',
-                ...payload,
-              },
-            });
-          }
-          logger.warn(
-            `socInvestigations: upstream backend returned HTTP ${upstream.status}, falling back to demo data`,
-          );
-        } catch (err) {
-          logger.warn(
-            `socInvestigations: upstream backend unreachable (${String(err)}), falling back to demo data`,
-          );
-        }
-      }
-
-      return response.ok({
-        body: {
-          mode: 'demo',
-          summary: computeSummary(demoIncidents),
-          incidents: demoIncidents,
-        },
-      });
-    },
+    { path: '/api/soc_investigations/incidents', validate: false },
+    async (_context, _request, response) => forward(response, '/api/incidents'),
   );
 
   router.get(
-    {
-      path: '/api/soc_investigations/incidents/{id}',
-      validate: {
-        params: schema.object({
-          id: schema.string(),
-        }),
-      },
-    },
-    async (_context, request, response) => {
-      const { id } = request.params;
-      const backendUrl = getBackendUrl();
-      if (backendUrl) {
-        try {
-          const upstream = await fetchJsonWithTimeout(
-            `${backendUrl}/api/incidents/${encodeURIComponent(id)}`,
-          );
-          if (upstream.ok) {
-            return response.ok({ body: await upstream.json() });
-          }
-        } catch (err) {
-          logger.warn(
-            `socInvestigations: upstream lookup failed for ${id}: ${String(err)}`,
-          );
-        }
-      }
+    { path: '/api/soc_investigations/incidents/{id}', validate: idParams },
+    async (_context, request, response) => forward(response, incidentPath(request.params.id)),
+  );
 
-      const found = demoIncidents.find((inc) => inc.id === id);
-      if (!found) {
-        return response.notFound({
-          body: { message: `Incident not found: ${id}` },
-        });
-      }
-      return response.ok({ body: { mode: 'demo', incident: found } });
-    },
+  router.get(
+    { path: '/api/soc_investigations/incidents/{id}/alerts', validate: idParams },
+    async (_context, request, response) =>
+      forward(response, `${incidentPath(request.params.id)}/alerts`),
   );
 
   router.post(
     {
       path: '/api/soc_investigations/incidents/{id}/feedback',
       validate: {
-        params: schema.object({
-          id: schema.string(),
-        }),
+        ...idParams,
         body: schema.object({
-          decision: schema.string(),
-          note: schema.maybe(schema.string()),
+          decision: schema.oneOf([
+            schema.literal('true_positive'),
+            schema.literal('false_positive'),
+            schema.literal('pending'),
+          ]),
+          note: schema.maybe(schema.string({ maxLength: 1000 })),
         }),
       },
     },
-    async (_context, request, response) => {
-      const { id } = request.params;
-      const { decision, note } = request.body;
-      const allowedDecisions: AnalystDecision[] = [
-        'true_positive',
-        'false_positive',
-        'pending',
-      ];
-      if (!allowedDecisions.includes(decision as AnalystDecision)) {
-        return response.badRequest({
-          body: { message: `Invalid decision: ${decision}` },
-        });
-      }
-
-      const backendUrl = getBackendUrl();
-      if (backendUrl) {
-        try {
-          const upstream = await fetchJsonWithTimeout(
-            `${backendUrl}/api/incidents/${encodeURIComponent(id)}/feedback`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ decision, note }),
-            },
-          );
-          if (upstream.ok) {
-            return response.ok({ body: await upstream.json() });
-          }
-        } catch (err) {
-          logger.warn(
-            `socInvestigations: upstream feedback failed for ${id}: ${String(err)}`,
-          );
-        }
-      }
-
-      const target = demoIncidents.find((inc) => inc.id === id);
-      if (!target) {
-        return response.notFound({
-          body: { message: `Incident not found: ${id}` },
-        });
-      }
-
-      target.analystDecision = decision as AnalystDecision;
-      if (decision === 'true_positive') {
-        target.caseStatus = 'acknowledged';
-      } else if (decision === 'false_positive') {
-        target.caseStatus = 'false_positive';
-      } else {
-        target.caseStatus = 'active';
-      }
-      if (typeof note === 'string') {
-        target.analystNote = note;
-      }
-      target.updatedAt = new Date().toISOString();
-
-      return response.ok({
-        body: {
-          mode: 'demo',
-          incident: target,
-          summary: computeSummary(demoIncidents),
-        },
-      });
-    },
-  );
-
-  router.get(
-    {
-      path: '/api/soc_investigations/incidents/{id}/alerts',
-      validate: {
-        params: schema.object({
-          id: schema.string(),
-        }),
-      },
-    },
-    async (_context, request, response) => {
-      const { id } = request.params;
-      const backendUrl = getBackendUrl();
-      if (backendUrl) {
-        try {
-          const upstream = await fetchJsonWithTimeout(
-            `${backendUrl}/api/incidents/${encodeURIComponent(id)}/alerts`,
-            {},
-            6000,
-          );
-          if (upstream.ok) {
-            return response.ok({ body: await upstream.json() });
-          }
-        } catch (err) {
-          logger.warn(
-            `socInvestigations: upstream alerts lookup failed for ${id}: ${String(err)}`,
-          );
-        }
-      }
-
-      const found = demoIncidents.find((inc) => inc.id === id);
-      if (!found) {
-        return response.notFound({
-          body: { message: `Incident not found: ${id}` },
-        });
-      }
-      const fallbackAlerts = found.evidence.map((ev) => ({
-        alertId: ev.docId,
-        sourceIndex: ev.sourceIndex,
-        timestamp: ev.timestamp,
-        source: ev.source,
-        title: found.title,
-        severity: found.severity,
-        host: found.host,
-        sourceIp: found.sourceIp,
-        user: found.targetUser || null,
-        category: 'demo',
-        mitreTechniques: found.mitreTechniques,
-        original: ev.summary,
-      }));
-      return response.ok({
-        body: { incidentId: id, total: fallbackAlerts.length, alerts: fallbackAlerts },
-      });
-    },
+    async (_context, request, response) =>
+      forward(response, `${incidentPath(request.params.id)}/feedback`, {
+        method: 'POST',
+        body: request.body,
+      }),
   );
 
   router.post(
     {
       path: '/api/soc_investigations/incidents/{id}/chat',
       validate: {
-        params: schema.object({
-          id: schema.string(),
-        }),
+        ...idParams,
         body: schema.object({
-          message: schema.string(),
+          message: schema.string({ maxLength: 4000 }),
           history: schema.maybe(
             schema.arrayOf(
               schema.object({
-                role: schema.string(),
+                role: schema.oneOf([schema.literal('user'), schema.literal('assistant')]),
                 content: schema.string(),
               }),
             ),
@@ -276,159 +156,26 @@ export function registerRoutes(router: IRouter, logger: Logger): void {
         }),
       },
     },
-    async (_context, request, response) => {
-      const { id } = request.params;
-      const { message, history } = request.body;
-      const backendUrl = getBackendUrl();
-      if (backendUrl) {
-        try {
-          const upstream = await fetchJsonWithTimeout(
-            `${backendUrl}/api/incidents/${encodeURIComponent(id)}/chat`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ message, history: history || [] }),
-            },
-            60000,
-          );
-          if (upstream.ok) {
-            return response.ok({ body: await upstream.json() });
-          }
-        } catch (err) {
-          logger.warn(
-            `socInvestigations: upstream chat failed for ${id}: ${String(err)}`,
-          );
-        }
-      }
-
-      const found = demoIncidents.find((inc) => inc.id === id);
-      if (!found) {
-        return response.notFound({
-          body: { message: `Incident not found: ${id}` },
-        });
-      }
-      return response.ok({
-        body: {
-          reply: `${found.id} (${found.title}): ${found.summary}`,
-          citedDocIds: found.evidence.map((e) => e.docId),
-          mode: 'demo',
-          timestamp: new Date().toISOString(),
-        },
-      });
-    },
+    async (_context, request, response) =>
+      forward(response, `${incidentPath(request.params.id)}/chat`, {
+        method: 'POST',
+        body: { message: request.body.message, history: request.body.history || [] },
+        timeoutMs: 75000,
+      }),
   );
 
   router.post(
-    {
-      path: '/api/soc_investigations/incidents/{id}/investigate',
-      validate: {
-        params: schema.object({
-          id: schema.string(),
-        }),
-      },
-    },
-    async (_context, request, response) => {
-      const { id } = request.params;
-      const backendUrl = getBackendUrl();
-      if (backendUrl) {
-        try {
-          const upstream = await fetchJsonWithTimeout(
-            `${backendUrl}/api/incidents/${encodeURIComponent(id)}/investigate`,
-            { method: 'POST' },
-            90000,
-          );
-          if (upstream.ok) {
-            const payload = await upstream.json();
-            return response.ok({ body: { mode: 'proxy', ...payload } });
-          }
-          if (upstream.status === 404) {
-            return response.notFound({
-              body: { message: `Incident not found: ${id}` },
-            });
-          }
-          const detail = await upstream.text();
-          logger.warn(
-            `socInvestigations: upstream investigate returned HTTP ${upstream.status} for ${id}: ${detail.slice(0, 200)}`,
-          );
-          return response.customError({
-            statusCode: 502,
-            body: { message: `Backend investigation failed (HTTP ${upstream.status})` },
-          });
-        } catch (err) {
-          logger.warn(
-            `socInvestigations: upstream investigate failed for ${id}: ${String(err)}`,
-          );
-          return response.customError({
-            statusCode: 502,
-            body: { message: `Backend investigation unreachable: ${String(err)}` },
-          });
-        }
-      }
-
-      const found = demoIncidents.find((inc) => inc.id === id);
-      if (!found) {
-        return response.notFound({
-          body: { message: `Incident not found: ${id}` },
-        });
-      }
-      return response.ok({
-        body: {
-          mode: 'demo',
-          incident: found,
-          toolsCalled: [],
-          verifiedEvidenceCount: found.evidence.length,
-          rejectedHallucinatedDocIds: [],
-        },
-      });
-    },
+    { path: '/api/soc_investigations/incidents/{id}/investigate', validate: idParams },
+    async (_context, request, response) =>
+      forward(response, `${incidentPath(request.params.id)}/investigate`, {
+        method: 'POST',
+        timeoutMs: INVESTIGATE_TIMEOUT_MS,
+      }),
   );
 
   router.post(
-    {
-      path: '/api/soc_investigations/grouping/run',
-      validate: false,
-    },
-    async (_context, _request, response) => {
-      const backendUrl = getBackendUrl();
-      if (backendUrl) {
-        try {
-          const upstream = await fetchJsonWithTimeout(
-            `${backendUrl}/api/grouping/run`,
-            { method: 'POST' },
-            30000,
-          );
-          if (upstream.ok) {
-            const payload = await upstream.json();
-            return response.ok({ body: { mode: 'proxy', ...payload } });
-          }
-          const detail = await upstream.text();
-          logger.warn(
-            `socInvestigations: upstream grouping/run returned HTTP ${upstream.status}: ${detail.slice(0, 200)}`,
-          );
-          return response.customError({
-            statusCode: 502,
-            body: { message: `Backend grouping failed (HTTP ${upstream.status})` },
-          });
-        } catch (err) {
-          logger.warn(
-            `socInvestigations: upstream grouping/run failed: ${String(err)}`,
-          );
-          return response.customError({
-            statusCode: 502,
-            body: { message: `Backend grouping unreachable: ${String(err)}` },
-          });
-        }
-      }
-
-      return response.ok({
-        body: {
-          mode: 'demo',
-          incidentCount: demoIncidents.length,
-          mergedCount: 0,
-          mergeConflicts: 0,
-          incidents: demoIncidents,
-        },
-      });
-    },
+    { path: '/api/soc_investigations/grouping/run', validate: false },
+    async (_context, _request, response) =>
+      forward(response, '/api/grouping/run', { method: 'POST', timeoutMs: 60000 }),
   );
 }
