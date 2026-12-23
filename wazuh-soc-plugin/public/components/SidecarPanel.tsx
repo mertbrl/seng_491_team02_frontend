@@ -14,8 +14,9 @@ import {
 } from '@elastic/eui';
 import type { CoreStart } from '../../../src/core/public';
 import { useIncidents } from '../hooks/useIncidents';
+import { AutomationNotice } from './AutomationBar';
 import { IncidentCard } from './IncidentCard';
-import { IncidentTabs } from './IncidentTabs';
+import { IncidentReport } from './IncidentReport';
 
 interface SidecarPanelProps {
   core: CoreStart;
@@ -56,29 +57,21 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({ core, onClose }) => 
           </EuiButtonEmpty>
         </EuiFlexItem>
         <EuiFlexItem grow={false}>
-          <EuiButtonIcon iconType="refresh" aria-label="Yenile" isDisabled={state.loading} onClick={() => void state.load()} />
-        </EuiFlexItem>
-        <EuiFlexItem grow={false}>
           <EuiButtonIcon iconType="cross" aria-label="Paneli kapat" onClick={onClose} />
         </EuiFlexItem>
       </EuiFlexGroup>
       {summary && (
         <EuiText size="xs" color="subdued">
           <p>
-            {summary.totalRawAlerts} alarm, {summary.totalIncidents} olay ·{' '}
+            {summary.totalRawAlerts} alarm {summary.totalIncidents} olayda toplandı ·{' '}
             {summary.pendingCount} karar bekliyor
           </p>
         </EuiText>
       )}
       <EuiHorizontalRule margin="s" />
 
-      {state.error && (
-        <React.Fragment>
-          <EuiCallOut title={state.error} color="danger" iconType="alert" size="s" />
-          <EuiSpacer size="s" />
-        </React.Fragment>
-      )}
-      {state.loading && incidents.length === 0 && (
+      <AutomationNotice state={state} />
+      {state.loading && (
         <div style={{ textAlign: 'center', padding: '32px 0' }}>
           <EuiLoadingSpinner size="l" />
         </div>
@@ -106,12 +99,12 @@ export const SidecarPanel: React.FC<SidecarPanelProps> = ({ core, onClose }) => 
                   }
                 }}
               >
-                <IncidentCard incident={inc} running={state.investigating.includes(inc.id)} />
+                <IncidentCard incident={inc} running={state.isBusy('investigate', inc.id)} />
               </div>
               {expanded && (
                 <React.Fragment>
                   <EuiSpacer size="s" />
-                  <IncidentTabs core={core} incident={inc} state={state} compact={true} />
+                  <IncidentReport core={core} incident={inc} state={state} compact={true} onOpen={setExpandedId} />
                 </React.Fragment>
               )}
             </EuiPanel>

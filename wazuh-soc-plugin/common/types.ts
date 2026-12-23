@@ -60,6 +60,7 @@ export interface Incident {
   hosts?: string[];
   sourceIp: string;
   topAlertTypes?: string[];
+  quickFacts?: string[];
   targetUser?: string;
   mitreTechniques: string[];
   firstSeen: string;
@@ -87,6 +88,40 @@ export interface Incident {
   missingEvidence: string[];
   nextSteps: string[];
   baseline?: BaselineInfo | null;
+  explanation?: string | null;
+  /** investigatedAt of the investigation the explanation belongs to */
+  explanationFor?: string | null;
+  /** The two below are only part of the incident list. */
+  pastDecisions?: PastDecisions | null;
+  related?: RelatedIncident[];
+}
+
+/** Analyst decisions on earlier incidents with the same source and alert type. */
+export interface PastDecisions {
+  falsePositive: number;
+  truePositive: number;
+  lastNote?: string | null;
+  incidentIds: string[];
+}
+
+export interface RelatedIncident {
+  id: string;
+  title: string;
+  firstSeen: string;
+  reason: string;
+  strong: boolean;
+}
+
+export interface AutomationStatus {
+  enabled: boolean;
+  autoInvestigations: number;
+  dailyLimit: number;
+  limitReached: boolean;
+  llmCalls: number;
+  llmTokens: number;
+  llmCostUsd: number;
+  running: string[];
+  lastError?: string | null;
 }
 
 export interface IncidentsSummary {

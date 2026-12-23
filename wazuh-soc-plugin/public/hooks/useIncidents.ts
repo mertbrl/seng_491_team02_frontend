@@ -2,49 +2,39 @@ import { useCallback, useEffect, useState } from 'react';
 import type { CoreStart } from '../../../src/core/public';
 import type {
   AnalystDecision,
+  AutomationStatus,
   Incident,
   IncidentsSummary,
 } from '../../common/types';
 import { errorText } from '../utils/formatters';
 
 const API = '/api/soc_investigations';
-// Two at a time: faster than one by one, without running into LLM rate limits.
-const PARALLEL_INVESTIGATIONS = 2;
+const REFRESH_MS = 10000;
 
-export interface ActionResult {
-  ok: boolean;
-  text: string;
-}
-
-export function needsInvestigation(inc: Incident): boolean {
-  return (
-    inc.analystDecision === 'pending' &&
-    (inc.investigationMode !== 'llm' || inc.alertsSinceInvestigation > 0)
-  );
+interface ListResponse {
+  summary: IncidentsSummary;
+  incidents: Incident[];
+  automation: AutomationStatus;
 }
 
 /** Incident list and every action on it, shared by the full page and the side panel. */
 export function useIncidents(core: CoreStart) {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [summary, setSummary] = useState<IncidentsSummary | null>(null);
+  const [automation, setAutomation] = useState<AutomationStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [grouping, setGrouping] = useState(false);
-  const [submittingId, setSubmittingId] = useState<string | null>(null);
-  const [investigating, setInvestigating] = useState<string[]>([]);
-  const [results, setResults] = useState<Record<string, ActionResult>>({});
-  const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
+  /** Last failed action per incident; kept until the action is tried again. */
+  const [failures, setFailures] = useState<Record<string, string>>({});
+  /** "investigate:INC-1", "explain:INC-1", "decide:INC-1" */
+  const [busy, setBusy] = useState<string[]>([]);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const data = await core.http.get<{
-        summary: IncidentsSummary;
-        incidents: Incident[];
-      }>(`${API}/incidents`);
+      const data: ListResponse = await core.http.get(`${API}/incidents`);
       setIncidents(data.incidents || []);
-      setSummary(data.summary || null);
+      setSummary(data.summary);
+      setAutomation(data.automation);
       setError(null);
     } catch (err) {
       setError(`Olaylar alınamadı: ${errorText(err)}`);
@@ -53,120 +43,68 @@ export function useIncidents(core: CoreStart) {
     }
   }, [core.http]);
 
+  // The backend works by itself, so the screen follows it. This never starts an LLM call.
   useEffect(() => {
     void load();
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        void load();
+      }
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
   }, [load]);
 
-  const replace = (next: Incident) =>
-    setIncidents((prev) => prev.map((i) => (i.id === next.id ? next : i)));
-
-  const investigateOne = useCallback(
-    async (id: string) => {
-      setInvestigating((prev) => [...prev, id]);
-      setResults(({ [id]: _old, ...rest }) => rest);
-      let result: ActionResult;
+  const act = useCallback(
+    async (name: string, id: string, path: string, body?: object) => {
+      const key = `${name}:${id}`;
+      setBusy((prev) => [...prev, key]);
+      setFailures(({ [id]: _old, ...rest }) => rest);
       try {
-        const res = await core.http.post<{
-          incident: Incident;
-          mode: string;
-          reason?: string;
-          verifiedEvidenceCount: number;
-          rejectedHallucinatedDocIds: string[];
-        }>(`${API}/incidents/${encodeURIComponent(id)}/investigate`);
-        replace(res.incident);
-        const rejected = res.rejectedHallucinatedDocIds?.length || 0;
-        result =
-          res.mode === 'fallback'
-            ? {
-                ok: false,
-                text: `LLM'e ulaşılamadı, inceleme yapılamadı: ${res.reason || 'bilinmeyen hata'}`,
-              }
-            : {
-                ok: true,
-                text:
-                  `İnceleme bitti: ${res.verifiedEvidenceCount} kanıt Indexer'da doğrulandı` +
-                  (rejected ? `, ${rejected} geçersiz veya ilgisiz kanıt elendi.` : '.'),
-              };
+        const res: { mode?: string; reason?: string } = await core.http.post(
+          `${API}/incidents/${encodeURIComponent(id)}/${path}`,
+          body ? { body: JSON.stringify(body) } : undefined,
+        );
+        if (res.mode === 'fallback') {
+          throw new Error(`LLM'e ulaşılamadı. ${res.reason || ''}`);
+        }
       } catch (err) {
-        result = { ok: false, text: `İnceleme yapılamadı: ${errorText(err)}` };
+        setFailures((prev) => ({ ...prev, [id]: errorText(err) }));
       }
-      setResults((prev) => ({ ...prev, [id]: result }));
-      setInvestigating((prev) => prev.filter((x) => x !== id));
-    },
-    [core.http],
-  );
-
-  const investigate = useCallback(
-    async (id: string) => {
-      await investigateOne(id);
       await load();
+      setBusy((prev) => prev.filter((k) => k !== key));
     },
-    [investigateOne, load],
+    [core.http, load],
   );
 
-  const investigateAll = useCallback(async () => {
-    const queue = incidents.filter(needsInvestigation).map((i) => i.id);
-    if (queue.length === 0) {
-      return;
-    }
-    setBatch({ done: 0, total: queue.length });
-    const worker = async () => {
-      for (let id = queue.shift(); id; id = queue.shift()) {
-        await investigateOne(id);
-        setBatch((b) => b && { ...b, done: b.done + 1 });
-      }
-    };
-    await Promise.all(Array.from({ length: PARALLEL_INVESTIGATIONS }, worker));
-    setBatch(null);
-    await load();
-  }, [incidents, investigateOne, load]);
-
+  const investigate = useCallback((id: string) => act('investigate', id, 'investigate'), [act]);
+  const explain = useCallback((id: string) => act('explain', id, 'explain'), [act]);
   const decide = useCallback(
-    async (id: string, decision: AnalystDecision, note?: string) => {
-      setSubmittingId(id);
+    (id: string, decision: AnalystDecision, note?: string) =>
+      act('decide', id, 'feedback', { decision, ...(note ? { note } : {}) }),
+    [act],
+  );
+
+  const setAutomatic = useCallback(
+    async (enabled: boolean) => {
       try {
-        const res = await core.http.post<{
-          incident: Incident;
-          summary: IncidentsSummary;
-        }>(`${API}/incidents/${encodeURIComponent(id)}/feedback`, {
-          body: JSON.stringify({ decision, ...(note ? { note } : {}) }),
+        const next: AutomationStatus = await core.http.post(`${API}/automation`, {
+          body: JSON.stringify({ enabled }),
         });
-        replace(res.incident);
-        setSummary(res.summary);
-        setError(null);
+        setAutomation(next);
       } catch (err) {
-        setError(`Karar kaydedilemedi: ${errorText(err)}`);
-      } finally {
-        setSubmittingId(null);
+        setError(`Ayar değiştirilemedi: ${errorText(err)}`);
       }
     },
     [core.http],
   );
 
-  const group = useCallback(async () => {
-    setGrouping(true);
-    setNotice(null);
-    try {
-      const res = await core.http.post<{
-        rawFindings: number;
-        incidentCount: number;
-        mergedCount?: number;
-      }>(`${API}/grouping/run`);
-      setNotice(
-        `${res.rawFindings} alarm ${res.incidentCount} olayda toplandı` +
-          (res.mergedCount ? `, ${res.mergedCount} eski olay birleştirildi.` : '.'),
-      );
-      await load();
-    } catch (err) {
-      setError(`Alarmlar gruplanamadı: ${errorText(err)}`);
-    } finally {
-      setGrouping(false);
-    }
-  }, [core.http, load]);
+  const isBusy = (name: string, id: string) =>
+    busy.includes(`${name}:${id}`) ||
+    (name === 'investigate' && Boolean(automation?.running.includes(id)));
 
   return {
-    incidents, summary, loading, error, notice, grouping, submittingId,
-    investigating, results, batch, load, investigate, investigateAll, decide, group,
+    incidents, summary, automation, loading, error, failures,
+    isBusy, load, investigate, explain, decide, setAutomatic,
   };
 }
 

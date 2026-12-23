@@ -1,6 +1,5 @@
 import {
   AnalystDecision,
-  CaseStatus,
   Incident,
   Severity,
   Verdict,
@@ -66,6 +65,14 @@ export function severityMismatch(inc: Incident): string | null {
   return null;
 }
 
+/** The first sentences of a text; a dot inside an IP, path or number does not end one. */
+export function firstSentences(text: string, count: number): string {
+  return (text.match(/[\s\S]+?(?:[.!?](?=\s+[A-ZÇĞİÖŞÜ])|$)/g) || [text])
+    .slice(0, count)
+    .join('')
+    .trim();
+}
+
 /** Message of an OSD http error, without the "Error: Bad Gateway" wrapper. */
 export function errorText(err: unknown): string {
   const e = err as { body?: { message?: string }; message?: string };
@@ -86,19 +93,20 @@ export function decisionMeta(decision: AnalystDecision): {
   }
 }
 
-export function caseStatusLabel(status: CaseStatus): string {
-  switch (status) {
-    case 'active':
-      return 'Aktif';
-    case 'acknowledged':
-      return 'İnceleniyor';
-    case 'completed':
-      return 'Tamamlandı';
-    case 'false_positive':
-      return 'Yanlış Pozitif';
-    default:
-      return status;
-  }
+/** Hour and minute; with the day in front when it is not today. */
+export function formatClock(iso: string): string {
+  const d = new Date(iso);
+  const clock = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? clock
+    : `${d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })} ${clock}`;
+}
+
+/** Start and end of an incident; the end without the day when both are on the same one. */
+export function formatRange(from: string, to: string): string {
+  const end = new Date(to);
+  const sameDay = new Date(from).toDateString() === end.toDateString();
+  return `${formatDateTime(from)} - ${sameDay ? end.toLocaleTimeString('tr-TR') : formatDateTime(to)}`;
 }
 
 export function formatShortTime(iso: string): string {
