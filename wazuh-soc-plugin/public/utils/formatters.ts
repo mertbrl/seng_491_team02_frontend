@@ -1,6 +1,7 @@
 import {
   AnalystDecision,
   CaseStatus,
+  Incident,
   Severity,
   Verdict,
 } from '../../common/types';
@@ -27,12 +28,48 @@ export function verdictMeta(verdict: Verdict): {
 } {
   switch (verdict) {
     case 'likely_true_positive':
-      return { label: 'Muhtemel TP', color: 'danger' };
+      return { label: 'Muhtemel saldırı', color: 'danger' };
     case 'likely_false_positive':
-      return { label: 'Muhtemel FP', color: 'success' };
+      return { label: 'Muhtemel yanlış alarm', color: 'success' };
     default:
-      return { label: 'Analist Gerekli', color: 'warning' };
+      return { label: 'Analist kararı gerekli', color: 'warning' };
   }
+}
+
+/** What the investigation says, and whether there was one at all. */
+export function assessmentMeta(inc: Incident): { label: string; color: string } {
+  if (inc.investigationMode === 'none') {
+    return { label: 'İncelenmedi', color: 'hollow' };
+  }
+  if (inc.investigationMode === 'fallback') {
+    return { label: 'İnceleme yapılamadı', color: 'hollow' };
+  }
+  const meta = verdictMeta(inc.verdict);
+  return inc.investigationMode === 'rules'
+    ? { ...meta, label: `${meta.label} (sabit kural)` }
+    : meta;
+}
+
+/** The case for reading the investigation instead of sorting by rule severity. */
+export function severityMismatch(inc: Incident): string | null {
+  if (inc.investigationMode !== 'llm') {
+    return null;
+  }
+  const loud = inc.severity === 'high' || inc.severity === 'critical';
+  const label = severityMeta(inc.severity).label.toLocaleLowerCase('tr-TR');
+  if (loud && inc.verdict === 'likely_false_positive') {
+    return `Kural şiddeti ${label}, ama inceleme bunun yanlış alarm olduğunu düşünüyor.`;
+  }
+  if (!loud && inc.verdict === 'likely_true_positive') {
+    return `Kural şiddeti yalnızca ${label}, ama inceleme bunun saldırı olduğunu düşünüyor.`;
+  }
+  return null;
+}
+
+/** Message of an OSD http error, without the "Error: Bad Gateway" wrapper. */
+export function errorText(err: unknown): string {
+  const e = err as { body?: { message?: string }; message?: string };
+  return e?.body?.message || e?.message || String(err);
 }
 
 export function decisionMeta(decision: AnalystDecision): {
@@ -41,11 +78,11 @@ export function decisionMeta(decision: AnalystDecision): {
 } {
   switch (decision) {
     case 'true_positive':
-      return { label: 'Analist: TP Onaylandı', color: 'danger' };
+      return { label: 'Karar: saldırı', color: 'danger' };
     case 'false_positive':
-      return { label: 'Analist: FP İşaretlendi', color: 'success' };
+      return { label: 'Karar: yanlış alarm', color: 'success' };
     default:
-      return { label: 'Karar Bekliyor', color: 'hollow' };
+      return { label: 'Karar bekliyor', color: 'hollow' };
   }
 }
 
